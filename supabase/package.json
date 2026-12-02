@@ -1,0 +1,12 @@
+{
+  "name": "utahprinteddoodads-db-tests",
+  "private": true,
+  "type": "module",
+  "description": "Migration + RLS tests against PGlite (Postgres in WebAssembly) with a stand-in for Supabase's auth/storage schemas.",
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  }
+}

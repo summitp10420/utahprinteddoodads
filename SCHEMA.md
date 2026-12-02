@@ -306,3 +306,16 @@ Storage policies: no direct `select`/`insert` for `anon`/`authenticated` roles e
 - Materials: Bambu PLA Basic Black, Bambu PLA Basic White (`in_stock = true`).
 - Config: values from PLAN.md §4.
 - Terms: placeholder v0.1.
+
+## 12. Phase 2 implementation notes
+
+Where the migrations (`supabase/migrations/`) differ from the draft above, and why:
+
+- `customers.email` is `text` stored lowercased (check constraint) instead of `citext`. citext's functions would sit in `public` and conflict with locking down function grants.
+- Added `locations.city` (public pickup info without exposing the street address), `config.is_public` (which keys `public_config()` returns), `filter_results.scale_applied`, `worker_tasks.finished_at`, and enum `finding_severity` (`warn`/`reject`). `actor_kind` also has `worker`.
+- `public_config` and public pickup info are security-definer **functions** (`public_config()`, `pickup_locations()`) rather than views, to avoid security-definer views.
+- Preset keys are `economy` / `draft_024` / `standard_020` / `fine_012`. Seeded `economy` = `0.24mm Standard @BBL X2D` at Bambu's defaults until the owner defines it.
+- `slice_results` has a check that a `succeeded` slice has `grams_total > 0` and `print_time_s > 0` (KNOWN_BUGS KB-4).
+- Customer inserts into `spec_selections` must have `clean_supports = false` and `multi_color = false` (KB-1).
+- `finish_worker_task(task, worker, ok, error)` complements `claim_worker_task()`. Failed tasks retry until `max_attempts`.
+- Order numbers come from a sequence starting at `UPD-1001`.

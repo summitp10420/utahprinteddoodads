@@ -7,7 +7,7 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 | Planning (PLAN.md, SCHEMA.md) | ✅ Approved by owner 2026-12-02 |
 | 0. Slicer spike | ✅ Done 2026-12-01: **GO**, merged to `main`. See `spike/FINDINGS.md` |
 | 1. Intake filter + test corpus | ✅ Done 2026-12-01, merged to `main`. See `worker/README.md` |
-| 2. Supabase schema, migrations, RLS, storage | ⬜ |
+| 2. Supabase schema, migrations, RLS, storage | 🟡 **In progress**: migrations + tests done offline; **blocked on a Supabase project** (KB-11). Branch `phase-2-supabase` |
 | 3. Desktop worker | ⬜ |
 | 4. Web UI | ⬜ |
 | 5. Stripe checkout + Stripe Tax + email | ⬜ |
@@ -30,10 +30,18 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 
 **Open issues:** KB-8 (thresholds untuned on real files), KB-9 (printability warnings are as-uploaded only), KB-10 (approximate checks on huge meshes). See `docs/KNOWN_BUGS.md`.
 
-## Next: Phase 2 — Supabase schema, migrations, RLS, storage
+## Current phase: 2 — Supabase schema, migrations, RLS, storage 🟡
 
-Needs the owner's OK before starting (CLAUDE.md ask-first rules):
-1. **Create a Supabase project** (Free tier, $0). Either the owner creates it, or Claude creates it with the Supabase connector after an explicit yes.
-2. **Tooling:** recommended is **Node.js LTS** (needed for Phase 4 anyway) so the Supabase CLI runs through `npx`, working against the cloud project with **no Docker**. RLS tests run as SQL against that project. Alternative: Docker Desktop plus a local Supabase stack (heavier, offline).
+**Done (branch `phase-2-supabase`, 2026-12-01):**
+- `supabase/migrations/`: all SCHEMA.md tables and enums; RLS on every table plus tightened table, column and function grants; the auth-user → customer trigger; versioned config; worker queue (`claim_worker_task`, `finish_worker_task`, `worker_online`); order state machine (`transition_order` + guard trigger + history); append-only audit log; storage buckets and policies. Differences from the draft are listed in SCHEMA.md §12.
+- `supabase/seed.sql`: idempotent POC data (Phase 0 profile names, PLAN §4 config, placeholder terms).
+- `supabase/tests/`: **24 tests pass** on PGlite (real Postgres 17 in WebAssembly, installed in the repo only) with a Supabase stand-in. They cover customer isolation, admin powers, service role, state machine, config versioning, worker queue, storage and seed idempotency.
+- `supabase/config.jsonc` from the Supabase CLI (`npx supabase`, v3.5.0) with anonymous sign-ins on.
+- Node.js 24.13 / npm 11.6 were already installed, so nothing system-wide was added.
 
-Then: migrations in `supabase/migrations/` per SCHEMA.md (with the Phase 0/1 corrections: build volume 256×256×261, `draft_024`, filter codes above), seed data, storage buckets and policies, and RLS tests proving an anonymous user can't read another user's rows.
+**Blocked:** creating the Supabase project was refused because McBrier Tools already has 2 active free projects (FairPrice, bottom-detector). The free plan also caps uploads at 50 MB vs our 100 MB. See KB-11 for options. **Owner decision needed.**
+
+**To finish Phase 2 once a project exists:** `npx supabase login` (owner), link, `db push`, seed, enable anonymous sign-ins, set the owner's admin role, and re-run the isolation checks against the real API (KB-12).
+
+## After that: Phase 3 — Desktop worker
+Poll and claim tasks, run the intake filter, slice with Bambu Studio (flattened profiles, 0 g guard), upload the sliced 3MF, heartbeat, retries, run as a Windows background service.
