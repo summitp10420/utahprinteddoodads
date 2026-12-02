@@ -31,15 +31,17 @@ Secrets live only in `worker\.env` (and `web\.env.local` from Phase 4). Both are
 | Is it running? | `Get-ScheduledTask -TaskName UtahPrintedDoodadsWorker \| Select-Object TaskName, State` |
 | Last 20 log lines | `Get-Content "$repo\worker\work\logs\worker.log" -Tail 20` |
 | Follow the log live (Ctrl+C to stop) | `Get-Content "$repo\worker\work\logs\worker.log" -Tail 20 -Wait` |
-| Stop | `Stop-ScheduledTask -TaskName UtahPrintedDoodadsWorker` |
+| Stop (task **and** its Python process) | `powershell -ExecutionPolicy Bypass -File "$repo\worker\stop_worker.ps1"` |
 | Start | `Start-ScheduledTask -TaskName UtahPrintedDoodadsWorker` |
-| Restart (after an update or `.env` change) | `Stop-ScheduledTask -TaskName UtahPrintedDoodadsWorker; Start-ScheduledTask -TaskName UtahPrintedDoodadsWorker` |
+| Restart (after an update or `.env` change) | `powershell -ExecutionPolicy Bypass -File "$repo\worker\restart_worker.ps1"` (expect `workers running: 1`) |
 | Check setup (key, Bambu, database) | `cd "$repo\worker"; ..\.venv\Scripts\python.exe -m updworker check` |
 | Run in this window instead of the background (stop the task first) | `cd "$repo\worker"; ..\.venv\Scripts\python.exe -m updworker run` |
 | Install the background task | `powershell -ExecutionPolicy Bypass -File "$repo\worker\install_task.ps1"` |
 | Remove the background task | `powershell -ExecutionPolicy Bypass -File "$repo\worker\install_task.ps1" -Uninstall` |
 
-> **Note:** the worker loads its Python code and `.env` when it starts. After `git pull` or editing `worker\.env`, **restart** it.
+> **Note:** the worker loads its Python code and `.env` when it starts. After `git pull` or editing `worker\.env`, **restart** it with `restart_worker.ps1`.
+> `Stop-ScheduledTask` on its own does **not** stop the worker (the Python process keeps running old code); use `stop_worker.ps1`.
+> In Task Manager the worker shows as **two** `python.exe` processes (the venv launcher plus the real Python). That's one worker.
 
 ### Tests
 | What | Command | Expect |
@@ -75,7 +77,8 @@ Secrets live only in `worker\.env` (and `web\.env.local` from Phase 4). Both are
 cd $repo
 git pull
 .venv\Scripts\python.exe -m pip install -r worker\requirements.txt
-Stop-ScheduledTask -TaskName UtahPrintedDoodadsWorker; Start-ScheduledTask -TaskName UtahPrintedDoodadsWorker
+cd web; npm install; cd ..
+powershell -ExecutionPolicy Bypass -File worker\restart_worker.ps1
 .venv\Scripts\python.exe worker\tests\e2e_supabase.py --external
 ```
 
@@ -117,6 +120,27 @@ Profile names can change between versions, and the worker needs the exact names.
 ### 4.7 Restore the FairPrice project
 It was paused on 2026-12-02 to free a free-plan slot. Restoring it means pausing another project, or moving McBrier Tools to Pro. Supabase dashboard → FairPrice → Restore.
 
+### 4.8 Set up email (Gmail) and Stripe (test mode)
+Both go in `web\.env.local` (gitignored): `notepad "$repo\web\.env.local"`. On Vercel the same names go under Project → Settings → Environment Variables.
+
+| Setting | Where to get it |
+|---|---|
+| `SMTP_USER`, `EMAIL_FROM`, `ADMIN_EMAIL` | your Gmail address (`ADMIN_EMAIL` gets the "new paid order" alerts) |
+| `SMTP_PASSWORD` | Google Account → Security → 2-Step Verification → **App passwords** → create "doodads" → paste the 16 letters **without spaces**. Not your normal Gmail password. |
+| `STRIPE_SECRET_KEY` | Stripe dashboard with **Test mode on** → Developers → API keys → Secret key (`sk_test_…`). The site refuses live keys. |
+| `STRIPE_WEBHOOK_SECRET` | Claude sets this up when the webhook is registered (`whsec_…`). |
+| `ORDER_LINK_SECRET` | already generated. Don't change it (old order links would stop working). |
+
+After editing, restart the site (Ctrl+C, then `npm run dev`). Test card for checkout: **4242 4242 4242 4242**, any future date, any CVC.
+
+To get real sales tax numbers in test mode: Stripe → Tax → Registrations → add **Utah**. Without it, checkout charges $0 tax and the order is flagged `tax_not_calculated`.
+
+### 4.9 Pickup address
+Stored in the database (`locations.address`), never in code. It's currently a **test address** (100 Test Street, Salt Lake City, UT 84103). Before live sales, ask Claude to set the real one, or run in the SQL Editor:
+```sql
+update locations set address = '{"line1": "...", "city": "Salt Lake City", "state": "UT", "postal_code": "841..", "country": "US"}'::jsonb where name = 'Home shop';
+```
+
 ---
 
 ## 5. Website
@@ -146,7 +170,7 @@ Runs on this desktop for now. Nobody else can reach it until it's deployed to Ve
 
 Needs **anonymous sign-ins enabled** in Supabase (Authentication → Sign In / Providers → "Allow anonymous sign-ins"). Without it, uploads fail with "We couldn't start your session".
 
-> Quotes open only in the browser that created them, until checkout adds email links (Phase 5).
+> Quotes open only in the browser that created them. After checkout, the order opens anywhere from the link in the confirmation email.
 
 ---
 

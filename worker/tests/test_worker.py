@@ -62,6 +62,18 @@ def test_process_overrides():
     assert specs.process_overrides({**base, "supports": "tree"})["support_type"] == "tree(auto)"
     assert specs.process_overrides({**base, "supports": "auto"})["support_type"] == "normal(auto)"
     assert specs.process_overrides({**base, "supports": "auto"}, {"brim_type": "no_brim"})["brim_type"] == "no_brim"
+    assert "sparse_infill_pattern" not in specs.process_overrides({**base, "supports": "none"})
+    full = specs.process_overrides({"infill_pct": 100, "wall_count": 2, "supports": "none"})
+    assert full["sparse_infill_pattern"] == "zig-zag"  # Bambu rejects 100% grid (exit -18)
+
+
+@needs_bambu
+def test_full_infill_slices(slicer):
+    over = specs.process_overrides({"infill_pct": 100, "wall_count": 2, "supports": "auto"})
+    out = slicer.slice(SliceJob(model=CORPUS / "good_cube_20mm.stl", machine="Bambu Lab X2D 0.4 nozzle",
+                                process="0.24mm Standard @BBL X2D", filament="Bambu PLA Basic @BBL X2D 0.4 nozzle",
+                                process_overrides=over))
+    assert out.grams_total > 9  # solid 20 mm cube ~9.9 g
 
 
 def test_economy_spec():

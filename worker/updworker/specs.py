@@ -37,6 +37,10 @@ def process_overrides(spec: dict, profile_overrides: dict | None = None) -> dict
     """Bambu process keys for this spec, on top of the slicer_profiles row's own overrides."""
     out = dict(profile_overrides or {})
     out["sparse_infill_density"] = f"{int(spec['infill_pct'])}%"
+    if int(spec["infill_pct"]) >= 100:
+        # Bambu Studio 2.9.2.62 rejects 100% sparse infill with its default "grid" pattern (and
+        # rectilinear/crosshatch) as an invalid parameter (exit -18); zig-zag is the one it accepts.
+        out["sparse_infill_pattern"] = "zig-zag"
     out["wall_loops"] = str(int(spec["wall_count"]))
     supports = spec.get("supports", "auto")
     if supports == "none":

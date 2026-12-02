@@ -7,6 +7,11 @@ $python = Join-Path (Split-Path $worker -Parent) '.venv\Scripts\python.exe'
 if (-not (Test-Path $python)) { throw "Python venv not found at $python (see docs/DESKTOP_SETUP.md)" }
 
 Set-Location $worker
+# Only one worker at a time: end any worker left over from an earlier start (e.g. after
+# Stop-ScheduledTask, which doesn't stop this script's Python child).
+Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
+    Where-Object { $_.CommandLine -like '*-m updworker run*' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 while ($true) {
     & $python -m updworker run
     $code = $LASTEXITCODE

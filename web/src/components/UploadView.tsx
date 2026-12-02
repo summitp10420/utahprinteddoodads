@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import CheckoutForm from "@/components/CheckoutForm";
 import ModelViewer from "@/components/ModelViewer";
 import { accessToken, api, dollars, supabase } from "@/lib/browser";
 
@@ -301,10 +302,8 @@ export default function UploadView({ id }: { id: string }) {
                 <p className="text-xs text-slate-500">
                   Sales tax is added at checkout. Quote valid until {new Date(quote.expires_at).toLocaleDateString()}. Local pickup in Salt Lake City.
                 </p>
-                <button disabled className="w-full rounded-lg bg-slate-300 px-4 py-3 font-medium text-white" title="Coming in the next build">
-                  Checkout (coming soon)
-                </button>
                 {!allAccepted && <p className="text-xs text-amber-700">Please review and accept the notes on the left before ordering.</p>}
+                <CheckoutForm quoteId={quote.id} disabled={!allAccepted} />
               </>
             )}
           </section>

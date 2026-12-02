@@ -28,6 +28,8 @@ Things we know are wrong or unverified and have chosen to work around for now so
 | KB-16 | 🟠 | pricing | Most small parts price at exactly the $10 order minimum, so different settings show the same total | Open: owner decision | No |
 | KB-17 | 🟡 | web | A quote only opens in the browser that created it (anonymous session) | Open: Phase 5 email link | No |
 | KB-18 | 🟡 | web | Quote page polls every 3 s while open; no live push | Accepted for POC | No |
+| KB-19 | 🟠 | worker | 100% infill failed to slice (Bambu exit −18) | Fixed 2026-12-02 | No |
+| KB-20 | 🟠 | ops | `Stop-ScheduledTask` left the worker running old code | Fixed 2026-12-02 | No |
 
 ---
 
@@ -132,4 +134,14 @@ Things we know are wrong or unverified and have chosen to work around for now so
 ### KB-18 · Polling instead of live updates
 - **Severity:** 🟡
 - **Detail:** the quote page re-reads its rows every 3 s while open (a few cheap queries). Fine at POC traffic. Supabase Realtime could replace it later.
+
+### KB-19 · 100% infill wouldn't slice (fixed)
+- **Found:** 2026-12-02, Phase 5 browser testing (infill slider to 100%).
+- **Cause:** Bambu Studio 2.9.2.62 rejects 100% sparse infill with its default `grid` pattern (also `rectilinear` and `crosshatch`): exit −18 "Invalid parameter value(s)". 95% and 99% work.
+- **Fix:** at 100% the worker sets `sparse_infill_pattern = zig-zag`, the pattern Bambu accepts (`worker/updworker/specs.py`, tests added).
+
+### KB-20 · Stopping the task didn't stop the worker (fixed)
+- **Found:** 2026-12-02, restarting the worker to load the KB-19 fix.
+- **Cause:** `Stop-ScheduledTask` ends the PowerShell wrapper (`run_worker.ps1`) but not its Python child, so the old worker kept running old code.
+- **Fix:** `worker/stop_worker.ps1` and `worker/restart_worker.ps1` stop the Python process too, and `run_worker.ps1` ends any leftover worker when it starts, so there's never more than one. The manual now uses these scripts.
 

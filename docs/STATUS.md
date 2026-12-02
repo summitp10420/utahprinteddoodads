@@ -9,8 +9,8 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 | 1. Intake filter + test corpus | ✅ Done 2026-12-01, merged to `main`. See `worker/README.md` |
 | 2. Supabase schema, migrations, RLS, storage | ✅ Done 2026-12-02: deployed to project `utahprinteddoodads` (`dbbpixuorkeilsnlrasx`). See `supabase/README.md` |
 | 3. Desktop worker | ✅ Done 2026-12-02: live on the desktop as a scheduled task; end-to-end tested against the real project |
-| 4. Web UI | ✅ Built and tested locally 2026-12-02 (branch `phase-4-web`); not deployed. Anonymous sign-ins still to be enabled |
-| 5. Stripe checkout + Stripe Tax + email | ⬜ |
+| 4. Web UI | ✅ Done 2026-12-02 (local), merged to `main`; real anonymous visitor flow verified |
+| 5. Stripe checkout + Stripe Tax + email | 🟡 Code written (branch `phase-5-checkout`); **waiting on Stripe test key, Gmail app password, Vercel login** |
 | 6. Admin queue | ⬜ |
 | 7. Deferred items | ⬜ not scheduled |
 
@@ -74,9 +74,30 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 - In the browser: the preview renders, the quote page renders, tree supports re-priced (6.9 → 4.8 g), the quantity cap follows the current settings (bug found and fixed), ×3 re-priced instantly, and the warning checkbox works.
 - Production build passes; the secret key is confirmed absent from browser bundles; lint and types clean.
 
-**Not yet tested:** a real visitor's anonymous sign-in. **Owner: enable it** (Supabase → Authentication → Sign In / Providers → Allow anonymous sign-ins). Then Claude re-tests the browser flow without the test-login workaround.
+**Real visitor verified (2026-12-02):** after the owner enabled anonymous sign-ins, a fresh browser visitor uploaded a file and got a quote ($5.18 at the new $5 minimum). Raising infill to 100% found and fixed KB-19.
 
 **New known issues:** KB-16 (small parts all hit the $10 minimum: pricing decision), KB-17 (quote tied to one browser until Phase 5), KB-18 (polling).
+
+## Current phase: 5 — Checkout + email 🟡
+
+**Done so far (branch `phase-5-checkout`):**
+- `POST /api/checkout`: checks the quote is active, unexpired and owned by the visitor, that every warning was accepted and that the current terms were accepted. It saves the email, creates the order (`awaiting_payment`, pickup, terms version and time, `needs_review_reason`), creates or updates the Stripe customer with the pickup address (Stripe Tax at the shop, DECISIONS #5), and opens a Stripe Checkout session (test keys only; tax code general goods). If Stripe Tax isn't set up, it falls back to no tax and flags the order `tax_not_calculated`.
+- `POST /api/stripe/webhook`: signature-verified, idempotent (`stripe_events`); paid → `transition_order` paid → in_review; expired → expired.
+- Order page `/orders/[id]?t=…`: a signed link (no login) that also confirms the payment with Stripe on return, so local testing works without webhooks. Terms page `/terms`. Checkout form on the quote page.
+- Emails via Gmail SMTP: customer confirmation and an admin "new paid order" alert, with the order link.
+- 15 web unit tests (signed links, live-key refusal, email skip, pricing, spec hash).
+- Owner settings applied: **$5 minimum** (DECISIONS #24), **test pickup address** (#25).
+- Fixed: 100% infill (KB-19); worker stop/restart (KB-20, new `stop_worker.ps1` / `restart_worker.ps1`).
+
+**Change from the plan, for the owner to confirm:** emails carry a **signed private order link** instead of a Supabase magic link (DECISIONS #15). Supabase's built-in email sends only about 2 messages an hour, and the link works the same for the customer.
+
+**Waiting on the owner (see OPERATIONS.md §4.8):**
+1. `STRIPE_SECRET_KEY` (sk_test_…) in `web\.env.local`.
+2. Gmail app password + `SMTP_USER` / `EMAIL_FROM` / `ADMIN_EMAIL` in `web\.env.local`.
+3. `npx vercel login` (then Claude links, sets env vars, deploys, and registers the Stripe webhook against the Vercel URL).
+4. Optional: Stripe Tax → Registrations → Utah (test mode).
+
+**Then:** a real test-mode payment with card 4242 (local, then on Vercel), webhook delivery, emails received, and an e2e script for checkout.
 
 ## Next: Phase 5 — Checkout + email
 Stripe Checkout (test mode) with Stripe Tax, webhook → payment + order status (`transition_order`), terms acceptance (stored with version and time), email capture with a magic link to the order, confirmation emails via Gmail SMTP. **Needs the owner:** a Stripe account in test mode (with Stripe Tax and the Utah registration in test mode), a Gmail app password, and the shop pickup address for tax. Deploying to Vercel (Hobby) can happen here or later, with the owner's OK.
