@@ -7,7 +7,7 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 | Planning (PLAN.md, SCHEMA.md) | ✅ Approved by owner 2026-12-02 |
 | 0. Slicer spike | ✅ Done 2026-12-01: **GO**, merged to `main`. See `spike/FINDINGS.md` |
 | 1. Intake filter + test corpus | ✅ Done 2026-12-01, merged to `main`. See `worker/README.md` |
-| 2. Supabase schema, migrations, RLS, storage | 🟡 **In progress**: migrations + tests done offline; **blocked on a Supabase project** (KB-11). Branch `phase-2-supabase` |
+| 2. Supabase schema, migrations, RLS, storage | ✅ Done 2026-12-02: deployed to project `utahprinteddoodads` (`dbbpixuorkeilsnlrasx`). See `supabase/README.md` |
 | 3. Desktop worker | ⬜ |
 | 4. Web UI | ⬜ |
 | 5. Stripe checkout + Stripe Tax + email | ⬜ |
@@ -30,18 +30,22 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 
 **Open issues:** KB-8 (thresholds untuned on real files), KB-9 (printability warnings are as-uploaded only), KB-10 (approximate checks on huge meshes). See `docs/KNOWN_BUGS.md`.
 
-## Current phase: 2 — Supabase schema, migrations, RLS, storage 🟡
+## Last completed: Phase 2 — Supabase schema, migrations, RLS, storage ✅
 
-**Done (branch `phase-2-supabase`, 2026-12-01):**
-- `supabase/migrations/`: all SCHEMA.md tables and enums; RLS on every table plus tightened table, column and function grants; the auth-user → customer trigger; versioned config; worker queue (`claim_worker_task`, `finish_worker_task`, `worker_online`); order state machine (`transition_order` + guard trigger + history); append-only audit log; storage buckets and policies. Differences from the draft are listed in SCHEMA.md §12.
-- `supabase/seed.sql`: idempotent POC data (Phase 0 profile names, PLAN §4 config, placeholder terms).
-- `supabase/tests/`: **24 tests pass** on PGlite (real Postgres 17 in WebAssembly, installed in the repo only) with a Supabase stand-in. They cover customer isolation, admin powers, service role, state machine, config versioning, worker queue, storage and seed idempotency.
-- `supabase/config.jsonc` from the Supabase CLI (`npx supabase`, v3.5.0) with anonymous sign-ins on.
-- Node.js 24.13 / npm 11.6 were already installed, so nothing system-wide was added.
+**Built:** four migrations (tables and enums; functions and triggers; RLS, grants and storage; advisor fixes), an idempotent seed, and an offline test suite. Differences from the schema draft are in SCHEMA.md §12.
 
-**Blocked:** creating the Supabase project was refused because McBrier Tools already has 2 active free projects (FairPrice, bottom-detector). The free plan also caps uploads at 50 MB vs our 100 MB. See KB-11 for options. **Owner decision needed.**
+**Deployed (2026-12-02):** the owner paused the FairPrice project to free a slot. Project **`utahprinteddoodads`** (ref `dbbpixuorkeilsnlrasx`, us-west-1, Free, org McBrier Tools) was created with the Supabase connector, then the migrations and seed were applied. Migration file names match the versions recorded in the project.
 
-**To finish Phase 2 once a project exists:** `npx supabase login` (owner), link, `db push`, seed, enable anonymous sign-ins, set the owner's admin role, and re-run the isolation checks against the real API (KB-12).
+**Tested:**
+- Offline: 24 tests on PGlite with a Supabase stand-in.
+- On the real project: 24 isolation checks across two runs, using throwaway anonymous users, an admin and anon, all cleaned up afterwards. Both pass.
+- Supabase security advisor: only the intentionally public functions and the no-policy `stripe_events` table remain.
 
-## After that: Phase 3 — Desktop worker
+**Owner to-dos (not blocking Phase 3):**
+- Supabase dashboard → Authentication → allow **anonymous sign-ins** (needed in Phase 4).
+- Copy the **service_role key** into `worker/.env` (template: `worker/.env.example`). Needed to run the Phase 3 worker against the real project.
+- Decide on the 50 MB free-plan upload cap (KB-11).
+- FairPrice stays paused until you restore it.
+
+## Next: Phase 3 — Desktop worker
 Poll and claim tasks, run the intake filter, slice with Bambu Studio (flattened profiles, 0 g guard), upload the sliced 3MF, heartbeat, retries, run as a Windows background service.

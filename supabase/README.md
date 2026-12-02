@@ -4,9 +4,10 @@ Database schema (SCHEMA.md) as migrations, seed data, and tests.
 
 | Path | What |
 |---|---|
-| `migrations/…100_enums_and_tables.sql` | types and all tables |
-| `migrations/…200_functions_and_triggers.sql` | identity helpers, auth-user → customer, config versioning, worker queue, order state machine, audit log |
-| `migrations/…300_rls_grants_storage.sql` | RLS on every table, tightened grants, function grants, storage buckets and policies |
+| `migrations/…064125_enums_and_tables.sql` | types and all tables |
+| `migrations/…064207_functions_and_triggers.sql` | identity helpers, auth-user → customer, config versioning, worker queue, order state machine, audit log |
+| `migrations/…064229_rls_grants_storage.sql` | RLS on every table, tightened grants, function grants, storage buckets and policies |
+| `migrations/…064454_advisor_fixes.sql` | fixes from Supabase's advisors: pinned search_path, `(select …)` policy wrappers, foreign-key indexes |
 | `seed.sql` | POC data: home shop, X2D, Phase 0 profile names, PLA Basic Black and White, PLAN §4 config, placeholder terms. Idempotent. |
 | `tests/` | migration + RLS tests on PGlite |
 | `config.jsonc` | Supabase CLI config (anonymous sign-ins on) |
@@ -23,18 +24,15 @@ npm test
 
 The stand-in is close but not identical to Supabase (KNOWN_BUGS KB-12). Re-run the important checks against the real project once it exists.
 
-## Applying to the cloud project
+## Cloud project
 
-Once a project exists (needs the owner, see docs/STATUS.md):
+**`utahprinteddoodads`**, ref `dbbpixuorkeilsnlrasx`, region us-west-1, Free plan, org McBrier Tools. Created 2026-12-02. All four migrations and the seed are applied. Migration file names match the versions recorded in the project, so the CLI sees them as applied.
 
-```powershell
-npx supabase login
-npx supabase link --project-ref <ref>
-npx supabase db push          # applies migrations/
-# seed once, from the SQL editor or: psql "<connection string>" -f supabase/seed.sql
-```
+New migrations: add a file here, run `npm test`, then either apply it with the Supabase connector or `npx supabase login` → `npx supabase link --project-ref dbbpixuorkeilsnlrasx` → `npx supabase db push`.
 
-Then in the dashboard: **Authentication → Sign In / Providers → allow anonymous sign-ins**, and set the owner's account `app_metadata.role = "admin"`.
+**Still to do in the dashboard (owner):** Authentication → Sign In / Providers → **allow anonymous sign-ins** (needed by Phase 4). Once the owner has a login, set their `app_metadata.role` to `"admin"`.
+
+**Verified on the real project** (2026-12-02): two throwaway anonymous users plus an admin and anon, queried the way the API does. Each customer sees only their own customer row and uploads, can't read `sliced_3mf_path` or `stripe_events`, can't edit `stripe_customer_id`, insert uploads or claim worker tasks. The admin sees both; anon sees only in-stock materials and the public config. The test data was deleted afterwards. Supabase's remaining security warnings are the intentionally public functions (`public_config`, `pickup_locations`, `worker_online`, `transition_order`) and `stripe_events` having no policies (service role only).
 
 ## Security model, in short
 - RLS is on for every table. Customers read only their own rows (via `current_customer_id()`). They can insert only `spec_selections` (own uploads; no clean supports or multi-color yet) and `finding_acceptances` (own findings), and can update only their own name and phone.

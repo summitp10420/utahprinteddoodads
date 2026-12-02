@@ -20,8 +20,8 @@ Things we know are wrong or unverified and have chosen to work around for now so
 | KB-8 | 🟠 | intake | Filter thresholds not yet tuned on real-world files | Open | Yes, owner (drop in files) |
 | KB-9 | 🟡 | intake | Overhang / base-contact warnings use the as-uploaded orientation only | Open: revisit in Phase 3 | No |
 | KB-10 | 🟡 | intake | Thin-wall check is a sampled approximation; self-intersection check skipped above 1M triangles | Accepted for POC | No |
-| KB-11 | 🔴 | infra | Supabase is at its 2-free-project limit; free plan also caps uploads at 50 MB (we promise 100 MB) | Open: owner decision | No: needs a decision |
-| KB-12 | 🟡 | database | RLS tests run on PGlite with a Supabase stand-in, not yet on real Supabase | Open until a project exists | Yes, Claude (once the project exists) |
+| KB-11 | 🟠 | infra | Free plan caps uploads at 50 MB (we promise 100 MB); project slot freed by pausing FairPrice | Partly fixed 2026-12-02; upload cap open | No: needs a decision |
+| KB-12 | 🟡 | database | RLS tests run on PGlite with a Supabase stand-in | Fixed 2026-12-02: key checks re-run on the real project | No |
 
 ---
 
@@ -82,14 +82,16 @@ Things we know are wrong or unverified and have chosen to work around for now so
 - **Severity:** 🟡
 - **Detail:** thin walls are measured by casting 4,000 rays inward from random surface points, so very small thin features can be missed and sharp internal corners can add a few false samples. Without the `embreex` package it's skipped above 50k triangles. The self-intersection check (pymeshlab) is skipped above 1M triangles (time); `metrics.self_intersection_skipped` records it. Timing on this desktop: 327k triangles ≈ 3.7 s, 1.3M ≈ 9 s for the whole filter.
 
-### KB-11 · No Supabase project yet; free-plan upload cap
-- **Severity:** 🔴 (blocks deploying Phase 2 and everything after it)
+### KB-11 · Supabase project slot; free-plan upload cap
+- **Status (2026-12-02):** owner paused FairPrice; project `utahprinteddoodads` (`dbbpixuorkeilsnlrasx`) created and deployed. **Still open:** the 50 MB free-plan upload cap vs the 100 MB promise. FairPrice stays paused until restored from the dashboard.
+- **Severity:** 🟠 (was 🔴 while it blocked Phase 2)
 - **Found:** 2026-12-01, Phase 2.
 - **Detail:** creating `utahprinteddoodads` in the McBrier Tools organization was refused: it already has 2 active free projects (FairPrice, bottom-detector), and the free plan allows 2. Separately, the free plan limits uploads to **50 MB per file**, but DECISIONS #18 promises 100 MB.
 - **Options:** (a) pause one of the two active free projects, which takes that app offline until it's restored; (b) upgrade McBrier Tools to Pro (~$25/month), which also lifts the upload cap. Pro was already planned before real sales. (c) Use a second free organization, if Supabase allows it for this account. On the free plan, `filter.max_file_mb` should drop to 50 until Pro.
 - **Meanwhile:** migrations are written and tested offline (KB-12), ready for `supabase db push`.
 
 ### KB-12 · Database tests use a stand-in for Supabase
+- **Status:** fixed 2026-12-02. 14 + 10 isolation checks passed on the real project (see supabase/README.md). The PGlite suite stays as the fast offline check. Storage-object policies were only verified offline, because direct writes to `storage.objects` aren't allowed on Supabase; Phase 4's real uploads will exercise them.
 - **Severity:** 🟡
 - **Detail:** `supabase/tests` runs the real migrations on PGlite (Postgres 17) with a hand-written stand-in for Supabase's roles, `auth` schema, `storage` schema and default grants. Real Supabase differs in details: storage policies, how PostgREST sets claims, extension schemas, and whether migrations may create policies on `storage.objects`.
 - **Next test (Claude, once the project exists):** `supabase db push`, seed, then repeat the key isolation checks through the real API with two anonymous users plus the admin.
