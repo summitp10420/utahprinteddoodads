@@ -25,6 +25,9 @@ Things we know are wrong or unverified and have chosen to work around for now so
 | KB-13 | 🟠 | worker | Uploaded 3MF print settings are not honored yet (mesh only, sliced with the chosen specs) | Open: post-MVP | No |
 | KB-14 | 🟡 | worker | Copies per plate are conservative for parts that need supports | Accepted | No |
 | KB-15 | 🟡 | worker | A filter task that fails all retries leaves the upload in `filtering` | Open: Phase 6 admin queue | No |
+| KB-16 | 🟠 | pricing | Most small parts price at exactly the $10 order minimum, so different settings show the same total | Open: owner decision | No |
+| KB-17 | 🟡 | web | A quote only opens in the browser that created it (anonymous session) | Open: Phase 5 email link | No |
+| KB-18 | 🟡 | web | Quote page polls every 3 s while open; no live push | Accepted for POC | No |
 
 ---
 
@@ -114,4 +117,19 @@ Things we know are wrong or unverified and have chosen to work around for now so
 - **Severity:** 🟡
 - **Detail:** if a `filter` task fails all 3 attempts for a system reason (download error, crash), the task is `failed` but the upload stays `filtering`. A customer would see "still checking your file".
 - **Plan:** Phase 4 shows a timeout message after a few minutes; Phase 6's admin queue lists failed tasks for a manual retry.
+
+### KB-16 · Small parts all land on the $10 minimum
+- **Severity:** 🟠 (business, not code)
+- **Found:** 2026-12-02, Phase 4 testing.
+- **Detail:** with PLAN.md §4 rates, a typical small part costs well under a dollar in material and machine time. The $5 handling fee plus the $10 order minimum mean almost every small quote is exactly **$10.00**, whatever the settings. In testing, Economy, Fine 40% infill, tree supports and ×3 copies all showed $10.00. The customer sees settings change nothing, and the price carries no information. PLAN.md §4 already warned that cost + 20% doesn't pay for your time.
+- **Options (owner decision):** a lower minimum with a higher handling fee, a per-part setup fee, a real labour rate, or showing "includes $X minimum" more prominently. All are config changes (§4.3 in OPERATIONS.md), no code.
+
+### KB-17 · Quotes are tied to one browser
+- **Severity:** 🟡
+- **Detail:** visitors are anonymous Supabase users stored in the browser. Another browser, a private window or cleared site data can't open the quote ("Quote not found").
+- **Plan:** Phase 5 asks for an email at checkout and sends a magic link that opens the order anywhere.
+
+### KB-18 · Polling instead of live updates
+- **Severity:** 🟡
+- **Detail:** the quote page re-reads its rows every 3 s while open (a few cheap queries). Fine at POC traffic. Supabase Realtime could replace it later.
 

@@ -16,7 +16,7 @@ $repo = 'C:\Users\parke\Projects\utahprinteddoodads'
 | **Worker** (checks files, slices, quotes) | This desktop, scheduled task `UtahPrintedDoodadsWorker` | Starts at Windows logon and restarts itself. Must be running or the site shows "down for maintenance". |
 | **Bambu Studio 2.9.2.62** | This desktop | Used by the worker from the command line. You can still use the app normally. |
 | **Database + file storage** | Supabase project `utahprinteddoodads` (`dbbpixuorkeilsnlrasx`) | Dashboard: https://supabase.com/dashboard/project/dbbpixuorkeilsnlrasx |
-| **Website** | Local for now (Phase 4); Vercel later | See §5. |
+| **Website** | This desktop for now (`npm run dev`, http://localhost:3000); Vercel later | See §5. |
 | **Code** | github.com/summitp10420/utahprinteddoodads, branch `main` | Local copy: `C:\Users\parke\Projects\utahprinteddoodads` |
 
 Secrets live only in `worker\.env` (and `web\.env.local` from Phase 4). Both are gitignored. Never paste keys into chat, email or committed files.
@@ -119,8 +119,34 @@ It was paused on 2026-12-02 to free a free-plan slot. Restoring it means pausing
 
 ---
 
-## 5. Website (Phase 4)
-_Filled in as Phase 4 is built._
+## 5. Website
+
+Runs on this desktop for now. Nobody else can reach it until it's deployed to Vercel (needs your OK).
+
+### Commands
+| What | Command |
+|---|---|
+| Start the site (keep the window open; Ctrl+C stops it) | `cd "$repo\web"; npm run dev` then open http://localhost:3000 |
+| Website unit tests | `cd "$repo\web"; npm test` (expect `8 passed`) |
+| Website end-to-end test (site must be running in another window) | `cd "$repo\web"; npm run e2e` (expect `WEB E2E OK`, ~2 min) |
+| Production build check | `cd "$repo\web"; npm run build` |
+| Install/refresh packages after `git pull` | `cd "$repo\web"; npm install` |
+
+`npm run e2e` uses throwaway test logins, uploads four sample models through the real site, worker and database, checks the quotes, warnings, units question and customer isolation, then deletes everything it made.
+
+### Settings file
+`web\.env.local` (gitignored; template `web\.env.example`) holds the Supabase URL, the publishable key (safe for browsers) and `SUPABASE_SECRET_KEY`, the same secret key as `worker\.env`. When you rotate the key (§4.2), update both files and restart the site.
+
+### Try it yourself
+1. Start the site (above) and open http://localhost:3000.
+2. Drop an STL/3MF/OBJ on the page: you see a 3D preview and its size right away.
+3. Click **Upload and get a quote**. The page shows "Checking your file…", then the quote in about 15–60 s.
+4. Change settings (layer height, infill, supports, quantity): the quote recalculates.
+5. Checkout is not built yet (Phase 5).
+
+Needs **anonymous sign-ins enabled** in Supabase (Authentication → Sign In / Providers → "Allow anonymous sign-ins"). Without it, uploads fail with "We couldn't start your session".
+
+> Quotes open only in the browser that created them, until checkout adds email links (Phase 5).
 
 ---
 
@@ -133,5 +159,8 @@ _Filled in as Phase 4 is built._
 | Uploads stuck on "checking" | Log for `task filter … failed` | Usually network: the worker retries 3 times. After that see KNOWN_BUGS KB-15 |
 | A quote failed ("slice failed") | Log line `slice … failed: …`; slicer files in `worker\work\runs\` (newest folder) | Exit −50 = model off the plate / too big. −100 = Bambu couldn't slice it. Open the STL in Bambu Studio to see why |
 | Worker crashes repeatedly | `worker\work\logs\worker.log` | Run `updworker check`, then `run` in a window to watch errors |
+| Site: "We couldn't start your session" | Supabase → Authentication → Sign In / Providers | Turn on **Allow anonymous sign-ins** |
+| Site stuck on "Recalculating…" for minutes | Worker log; is the worker running? | Start/restart the worker; the page picks up the result by itself |
+| Quote page says "Quote not found" | Opened in a different browser or a private window? | Quotes only open in the browser that created them (until Phase 5) |
 
 Known issues and workarounds: `docs/KNOWN_BUGS.md`. Project status: `docs/STATUS.md`.

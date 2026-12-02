@@ -9,7 +9,7 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 | 1. Intake filter + test corpus | ✅ Done 2026-12-01, merged to `main`. See `worker/README.md` |
 | 2. Supabase schema, migrations, RLS, storage | ✅ Done 2026-12-02: deployed to project `utahprinteddoodads` (`dbbpixuorkeilsnlrasx`). See `supabase/README.md` |
 | 3. Desktop worker | ✅ Done 2026-12-02: live on the desktop as a scheduled task; end-to-end tested against the real project |
-| 4. Web UI | ⬜ |
+| 4. Web UI | ✅ Built and tested locally 2026-12-02 (branch `phase-4-web`); not deployed. Anonymous sign-ins still to be enabled |
 | 5. Stripe checkout + Stripe Tax + email | ⬜ |
 | 6. Admin queue | ⬜ |
 | 7. Deferred items | ⬜ not scheduled |
@@ -61,5 +61,22 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 
 **Open issues:** KB-13 (3MF project settings), KB-14 (copies per plate with supports), KB-15 (failed filter leaves the upload in `filtering`), plus the earlier slicer/pricing items in `docs/KNOWN_BUGS.md`.
 
-## Next: Phase 4 — Web UI
-Next.js on Vercel (Hobby): upload with a 3D preview, unit rescale offer, spec form, quote with line items and settings used, WARN acceptances, maintenance banner from `worker_online()`. Needs owner OK to link a Vercel account.
+## Last completed: Phase 4 — Web UI ✅ (local)
+
+**Built (branch `phase-4-web`):** `web/`, a Next.js 16 app.
+- Pages: home with drag-and-drop upload, instant three.js preview and dimensions; quote page with live status, units question, warnings to accept, settings form (material, layer height, infill, walls, supports, orientation, quantity capped by copies per plate), debounced re-slice, and the quote with line items and settings used.
+- Server routes: upload start (signed URL straight to Storage, rate limit), upload complete, units answer, specs, accept warnings, quote. Pricing follows PLAN.md §4 in integer cents with a frozen `rates_snapshot`.
+- Maintenance banner from `worker_online()`. Details in `web/README.md`; owner instructions in `docs/OPERATIONS.md` §5.
+
+**Tested:**
+- `npm test`: 8 unit tests (the PLAN.md worked example prices to the cent; the spec hash matches the Python worker's golden value).
+- `npm run e2e`: **24/24 against the live stack** (dev server + Supabase + background worker): cube → Economy quote; settings change → re-slice → ×5 quote; identical spec reused; invalid and over-cap specs refused; inch cube → units question → rescale → 25.4 mm; overhang warning accepted with time and browser recorded; oversize rejected and unquotable; customer B can't read or modify customer A's upload, spec or quote; wrong file type and missing session refused. Test data deleted and confirmed.
+- In the browser: the preview renders, the quote page renders, tree supports re-priced (6.9 → 4.8 g), the quantity cap follows the current settings (bug found and fixed), ×3 re-priced instantly, and the warning checkbox works.
+- Production build passes; the secret key is confirmed absent from browser bundles; lint and types clean.
+
+**Not yet tested:** a real visitor's anonymous sign-in. **Owner: enable it** (Supabase → Authentication → Sign In / Providers → Allow anonymous sign-ins). Then Claude re-tests the browser flow without the test-login workaround.
+
+**New known issues:** KB-16 (small parts all hit the $10 minimum: pricing decision), KB-17 (quote tied to one browser until Phase 5), KB-18 (polling).
+
+## Next: Phase 5 — Checkout + email
+Stripe Checkout (test mode) with Stripe Tax, webhook → payment + order status (`transition_order`), terms acceptance (stored with version and time), email capture with a magic link to the order, confirmation emails via Gmail SMTP. **Needs the owner:** a Stripe account in test mode (with Stripe Tax and the Utah registration in test mode), a Gmail app password, and the shop pickup address for tax. Deploying to Vercel (Hobby) can happen here or later, with the owner's OK.
