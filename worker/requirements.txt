@@ -1,4 +1,4 @@
-# Worker (Phase 1: intake filter). Versions tested on the desktop with Python 3.14.
+# Worker (Phase 1 intake filter, Phase 3 worker). Versions tested on the desktop with Python 3.14.
 trimesh>=5.2
 numpy>=2.0
 scipy>=1.11        # connected components (body count)
@@ -8,4 +8,5 @@ rtree>=1.3         # trimesh spatial queries
 embreex>=4.4       # fast ray casting for the thin-wall check (without it, skipped above 50k triangles)
 pymeshlab>=2025.7  # self-intersection check
 manifold3d>=2.4    # boolean union in the corpus generator
+httpx>=0.27        # Supabase REST + Storage calls (worker)
 pytest>=8

@@ -8,7 +8,7 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 | 0. Slicer spike | ✅ Done 2026-12-01: **GO**, merged to `main`. See `spike/FINDINGS.md` |
 | 1. Intake filter + test corpus | ✅ Done 2026-12-01, merged to `main`. See `worker/README.md` |
 | 2. Supabase schema, migrations, RLS, storage | ✅ Done 2026-12-02: deployed to project `utahprinteddoodads` (`dbbpixuorkeilsnlrasx`). See `supabase/README.md` |
-| 3. Desktop worker | ⬜ |
+| 3. Desktop worker | 🟡 Built and tested offline with real slicing (branch `phase-3-worker`); **live run waits for the service key** |
 | 4. Web UI | ⬜ |
 | 5. Stripe checkout + Stripe Tax + email | ⬜ |
 | 6. Admin queue | ⬜ |
@@ -47,5 +47,22 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 - Decide on the 50 MB free-plan upload cap (KB-11).
 - FairPrice stays paused until you restore it.
 
-## Next: Phase 3 — Desktop worker
-Poll and claim tasks, run the intake filter, slice with Bambu Studio (flattened profiles, 0 g guard), upload the sliced 3MF, heartbeat, retries, run as a Windows background service.
+## Current phase: 3 — Desktop worker 🟡
+
+**Built (branch `phase-3-worker`, 2026-12-02):** `worker/updworker/`. It claims tasks (`claim_worker_task`), runs the intake filter, creates the Economy spec and slice task, and slices with Bambu Studio using flattened profiles, the 0 g guard, and crash/timeout retries. It counts copies per plate, uploads the sliced 3MF, writes `slice_results.settings_used`, and sends a heartbeat every 15 s. Also: `python -m updworker check|run [--once]`, rotating logs, `run_worker.ps1` (auto-restart) and `install_task.ps1` (per-user scheduled task at logon, **not registered yet**), and `tests/e2e_supabase.py` for the live project. Details in `worker/README.md`.
+
+**Tested:** 96 Python tests pass (intake + worker + spike). The worker tests slice for real with Bambu Studio: the Economy flow on a cube (3.7 g, 110 per plate), tree supports on the T (support grams split out), slice reuse when only quantity differs, 3MF and rescaled uploads, a deterministic slicer failure, a 0 g guard, crash retry, task retries and permanent failures. The Supabase HTTP layer is checked offline with a mock transport.
+
+**Not yet tested:** a live run against the real project. It needs the service_role key in `worker/.env`. The file exists with the URL filled in; only the key line needs pasting.
+
+**Found and fixed during the phase:** Bambu's arrange spaces copies by support type (a 20 mm cube: 110 / 49 / 20 per plate for none / normal / tree). Parts that need no support material are now counted with supports off (KB-14).
+
+**New known issues:** KB-13 (3MF project settings not honored yet), KB-14, KB-15.
+
+**To finish Phase 3 (owner, ~5 min):**
+1. Paste the service_role key into `worker/.env` (Supabase → Project Settings → API keys).
+2. Tell Claude, who then runs `python -m updworker check` and `python worker/tests/e2e_supabase.py` against the live project.
+3. Optionally register the background task: `powershell -ExecutionPolicy Bypass -File worker\install_task.ps1`. Claude can do this too once you OK it.
+
+## Next: Phase 4 — Web UI
+Next.js on Vercel (Hobby): upload with a 3D preview, unit rescale offer, spec form, quote with line items and settings used, WARN acceptances, maintenance banner from `worker_online()`. Needs owner OK to link a Vercel account.

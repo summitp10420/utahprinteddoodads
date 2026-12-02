@@ -22,6 +22,9 @@ Things we know are wrong or unverified and have chosen to work around for now so
 | KB-10 | 🟡 | intake | Thin-wall check is a sampled approximation; self-intersection check skipped above 1M triangles | Accepted for POC | No |
 | KB-11 | 🟠 | infra | Free plan caps uploads at 50 MB (we promise 100 MB); project slot freed by pausing FairPrice | Partly fixed 2026-12-02; upload cap open | No: needs a decision |
 | KB-12 | 🟡 | database | RLS tests run on PGlite with a Supabase stand-in | Fixed 2026-12-02: key checks re-run on the real project | No |
+| KB-13 | 🟠 | worker | Uploaded 3MF print settings are not honored yet (mesh only, sliced with the chosen specs) | Open: post-MVP | No |
+| KB-14 | 🟡 | worker | Copies per plate are conservative for parts that need supports | Accepted | No |
+| KB-15 | 🟡 | worker | A filter task that fails all retries leaves the upload in `filtering` | Open: Phase 6 admin queue | No |
 
 ---
 
@@ -95,4 +98,20 @@ Things we know are wrong or unverified and have chosen to work around for now so
 - **Severity:** 🟡
 - **Detail:** `supabase/tests` runs the real migrations on PGlite (Postgres 17) with a hand-written stand-in for Supabase's roles, `auth` schema, `storage` schema and default grants. Real Supabase differs in details: storage policies, how PostgREST sets claims, extension schemas, and whether migrations may create policies on `storage.objects`.
 - **Next test (Claude, once the project exists):** `supabase db push`, seed, then repeat the key isolation checks through the real API with two anonymous users plus the admin.
+
+### KB-13 · 3MF print settings not honored yet
+- **Severity:** 🟠 (differs from DECISIONS #3)
+- **Found:** 2026-12-02, Phase 3.
+- **Detail:** the worker turns an uploaded 3MF into a plain mesh (STL working copy) and slices it with the customer's specs or Economy. The project's own layer height, infill, per-object settings, modifiers and painted supports are ignored, and so is custom G-code. That's the safe direction: our machine profile, no foreign G-code.
+- **Why deferred:** honoring project settings means slicing the 3MF with our machine profile forced in, filaments remapped and G-code stripped, which needs its own spike. The `--clone-objects`-with-3MF limitation (KB-5) also applies.
+- **Plan:** post-MVP. Until then the web UI should say "3MF files are quoted with the settings you choose here".
+
+### KB-14 · Copies per plate are conservative when supports are needed
+- **Severity:** 🟡
+- **Detail:** Bambu's arrange leaves extra room for supports (a 20 mm cube: 110 per plate without supports, 49 with normal, 20 with tree). The worker counts copies with supports off when the part needed no support material, so the cube gets 110. Parts that really need supports keep Bambu's wider spacing, which caps the quantity lower than strictly necessary.
+
+### KB-15 · Filter system failure leaves the upload in `filtering`
+- **Severity:** 🟡
+- **Detail:** if a `filter` task fails all 3 attempts for a system reason (download error, crash), the task is `failed` but the upload stays `filtering`. A customer would see "still checking your file".
+- **Plan:** Phase 4 shows a timeout message after a few minutes; Phase 6's admin queue lists failed tasks for a manual retry.
 
