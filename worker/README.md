@@ -71,7 +71,7 @@ All thresholds are fields of `FilterConfig` (config keys `filter.<field>`).
 ### Setup
 1. `worker/.env` (gitignored; template `worker/.env.example`): paste the **service_role** key from Supabase → Project Settings → API keys. The URL is already filled in.
 2. Check: `cd worker` then `python -m updworker check` (changes nothing).
-3. End-to-end test against the live project: `python worker/tests/e2e_supabase.py`. It creates a throwaway user and upload, runs the worker, checks the results, and deletes everything afterwards.
+3. End-to-end test against the live project: `python worker/tests/e2e_supabase.py`. It creates a throwaway user and upload, runs the worker, checks the results, and deletes everything afterwards. Add `--external` to let the already-running background worker do the job instead.
 4. Run in a terminal: `cd worker` then `python -m updworker run` (Ctrl+C to stop), or `run --once` to drain the queue and exit.
 5. Run in the background at logon: `powershell -ExecutionPolicy Bypass -File worker\install_task.ps1` registers a per-user scheduled task (no admin rights) that runs `run_worker.ps1`, which restarts the worker if it exits. Remove it with `-Uninstall`. Also set Windows to never sleep while plugged in.
 

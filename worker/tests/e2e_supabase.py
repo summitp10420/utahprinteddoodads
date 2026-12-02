@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -29,6 +30,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("model", nargs="?", default=str(HERE / "corpus" / "good_cube_20mm.stl"))
     ap.add_argument("--keep", action="store_true", help="leave the test data in place")
+    ap.add_argument("--external", action="store_true",
+                    help="don't run a worker here: wait for the background worker to do the job")
+    ap.add_argument("--wait", type=int, default=300, help="seconds to wait in --external mode")
     args = ap.parse_args()
     s = Settings.from_env()
     if s.problems():
@@ -63,12 +67,22 @@ def main() -> int:
             headers={"Prefer": "return=minimal"}).raise_for_status()
         repo.enqueue_task("filter", upload_id)
 
-        # 3. run the real worker until the queue is empty
-        slicer = BambuSlicer(s.bambu_exe, s.bambu_profiles, s.work_dir, s.slice_timeout_s, s.keep_runs)
-        runner = Runner(s, repo, Context(repo=repo, slicer=slicer, work_dir=s.work_dir), exe_version(s.bambu_exe))
-        runner.beat()
-        while runner.run_one():
-            pass
+        # 3. run the real worker until the queue is empty (or wait for the background worker)
+        if args.external:
+            deadline = time.time() + args.wait
+            while time.time() < deadline:
+                if repo.get_upload(upload_id)["status"] in ("sliced", "slice_failed", "rejected"):
+                    tasks = http.get("/rest/v1/worker_tasks", params={"upload_id": f"eq.{upload_id}"}).json()
+                    if all(t["status"] in ("done", "failed") for t in tasks):
+                        break
+                time.sleep(2)
+            print(f"background worker finished in {args.wait - (deadline - time.time()):.0f}s")
+        else:
+            slicer = BambuSlicer(s.bambu_exe, s.bambu_profiles, s.work_dir, s.slice_timeout_s, s.keep_runs)
+            runner = Runner(s, repo, Context(repo=repo, slicer=slicer, work_dir=s.work_dir), exe_version(s.bambu_exe))
+            runner.beat()
+            while runner.run_one():
+                pass
 
         # 4. verify
         up = repo.get_upload(upload_id)
