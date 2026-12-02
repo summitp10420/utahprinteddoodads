@@ -22,6 +22,7 @@ py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r spike\requirements.txt
+pip install -r worker\requirements.txt
 ```
 If PowerShell blocks `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once. Or call `.venv\Scripts\python.exe` directly.
 

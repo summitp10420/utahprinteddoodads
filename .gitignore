@@ -14,5 +14,6 @@ node_modules/
 .vercel/
 # slicer / worker output
 worker/work/
+worker/tests/realworld/
 spike/out/
 *.log

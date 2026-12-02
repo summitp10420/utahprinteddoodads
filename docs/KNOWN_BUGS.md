@@ -17,6 +17,9 @@ Things we know are wrong or unverified and have chosen to work around for now so
 | KB-5 | 🟡 | slicer | `--clone-objects` likely can't be combined with a 3MF input | Open: untested | Yes, Claude |
 | KB-6 | 🟡 | slicer | `bambu-studio.exe --help` prints nothing; app logs are encrypted | Won't fix (Bambu) | No |
 | KB-7 | 🟡 | slicer | Slice wall-clock time varies 2–5× run to run on the desktop | Open | Yes, Claude |
+| KB-8 | 🟠 | intake | Filter thresholds not yet tuned on real-world files | Open | Yes, owner (drop in files) |
+| KB-9 | 🟡 | intake | Overhang / base-contact warnings use the as-uploaded orientation only | Open: revisit in Phase 3 | No |
+| KB-10 | 🟡 | intake | Thin-wall check is a sampled approximation; self-intersection check skipped above 1M triangles | Accepted for POC | No |
 
 ---
 
@@ -61,3 +64,19 @@ Things we know are wrong or unverified and have chosen to work around for now so
 - **Severity:** 🟡 (affects the "Recalculating…" estimate and worker throughput)
 - **Detail:** the same 327k-triangle slice took 26–37 s across runs (11 s by the slicer's own internal timers), and small parts took 1–9 s. The desktop is a 4-core laptop-class CPU (i7-1165G7) doing other work.
 - **Next test (Claude):** time 10 runs while idle vs. busy. Consider running the worker's slicer process at a higher priority, or warn customers that big files take up to about 2 min.
+
+### KB-8 · Filter thresholds not tuned on real files
+- **Severity:** 🟠 (false WARNs annoy customers; false PASSes cost failed prints)
+- **Found:** 2026-12-01, Phase 1.
+- **Detail:** every threshold (0.8 mm walls with 2% of the surface allowed, 200 mm² overhang, 25 mm² base contact, height/√base > 8, 10 mm / 1000 mm unit guesses) is a starting estimate checked only against the generated corpus.
+- **Next test (owner, ~15 min):** put 10–20 real STL/3MF files you'd expect customers to send (your own designs, popular downloads, a few known-bad ones) in `worker/tests/realworld/` (it's gitignored, so nothing gets committed), and tell Claude which ones should pass, warn or reject. Claude runs the filter, compares, and tunes the `filter.*` defaults.
+
+### KB-9 · Printability warnings are as-uploaded only
+- **Severity:** 🟡
+- **Detail:** `large_overhang_area` and `small_base_contact` measure the model the way it sits in the file. If the customer picks auto-orient, the slicer may fix both (the overhang T lies flat with no supports), so the warning can be noise.
+- **Plan:** in Phase 3, once the slicer has oriented the model, re-measure on the oriented mesh or drop these two warnings when orientation = auto.
+
+### KB-10 · Approximate checks on big meshes
+- **Severity:** 🟡
+- **Detail:** thin walls are measured by casting 4,000 rays inward from random surface points, so very small thin features can be missed and sharp internal corners can add a few false samples. Without the `embreex` package it's skipped above 50k triangles. The self-intersection check (pymeshlab) is skipped above 1M triangles (time); `metrics.self_intersection_skipped` records it. Timing on this desktop: 327k triangles ≈ 3.7 s, 1.3M ≈ 9 s for the whole filter.
+

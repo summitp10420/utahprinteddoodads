@@ -5,8 +5,8 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 | Phase | Status |
 |---|---|
 | Planning (PLAN.md, SCHEMA.md) | ✅ Approved by owner 2026-12-02 |
-| 0. Slicer spike | ✅ **Done 2026-12-01: GO** (branch `phase-0-spike`, awaiting owner review). See `spike/FINDINGS.md` |
-| 1. Intake filter + test corpus | ⬜ |
+| 0. Slicer spike | ✅ Done 2026-12-01: **GO**, merged to `main`. See `spike/FINDINGS.md` |
+| 1. Intake filter + test corpus | ✅ Done 2026-12-01 (branch `phase-1-intake-filter`). See `worker/README.md` |
 | 2. Supabase schema, migrations, RLS, storage | ⬜ |
 | 3. Desktop worker | ⬜ |
 | 4. Web UI | ⬜ |
@@ -14,18 +14,26 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 | 6. Admin queue | ⬜ |
 | 7. Deferred items | ⬜ not scheduled |
 
-## Current phase: 0 — Slicer spike ✅ done, awaiting owner review
+Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 
-**Result: GO.** Bambu Studio 2.9.2.62's CLI slices headlessly with flattened X2D system profiles in 1–3 s for small parts and about 76 s for a 1.3M-triangle mesh. Details, working command, profile names and timings are in `spike/FINDINGS.md`.
+## Last completed: Phase 1 — Intake filter + test corpus ✅
 
-**What was done (desktop session, 2026-12-01):**
-- Cloned the repo locally, set up `.venv` (Python 3.14.3), and ran the spike matrix: 16 cases plus extra experiments.
-- Fixed the spike tooling to match reality: `draft_028` became `draft_024` (no 0.28 mm X2D process), template machine entries are filtered out, the CLI's `result.json` is the primary data source, 0 g counts as a failure, arrange-only gives the max-copies-per-plate count, and a 327k-triangle timing case was added. 20 unit tests pass.
-- Corrected the approved docs with facts from the profiles: build height **261** (not 260) in PLAN.md and SCHEMA.md, and preset key `draft_028` → `draft_024` in SCHEMA.md.
+**Built:** `worker/intake/`, a pure Python library (no Supabase) that returns PASS / WARN / REJECT with machine codes, customer-facing messages, details and metrics, in the shape of `filter_results` / `filter_findings`. It covers every rule in PLAN.md §5. All thresholds are `FilterConfig` fields that map to `filter.*` config keys. Also: 3MF project reading (embedded settings, filaments used → in-stock mapping, custom G-code flag), unit-rescale handling via `scale=` / `units_confirmed=` (measured on an in-memory copy, geometry never modified), and a `python -m intake FILE` CLI.
 
-**Open issues:**
-- **Using a second filament crashes the CLI** (clean supports, multi-color). Both are deferred past the POC. Clean supports must not be offered until this is fixed. Next steps are listed in FINDINGS.md: a GUI-saved project test, a Bambu update, or OrcaSlicer (ask first).
-- Pricing nuance: total print time includes about 5 min of per-plate start-up, which N × single-part pricing charges N times. Decide when building the quote.
-- Check in Phase 3 that the worker's sliced 3MF opens and prints from Bambu Studio (`printer_model_id` is empty in it).
+**Tested:** `worker/tests/`: 24-file deterministic corpus (`make_corpus.py`, committed) with an exact expected outcome and codes per file, plus limits, rescale, metrics, 3MF and config tests. **48 tests pass** (68 including the spike tests). Also run on a real Bambu-exported 3MF and on 327k- and 1.3M-triangle meshes (3.7 s and 9 s for the whole filter).
 
-**Next step:** owner reviews Phase 0 and decides whether to merge `phase-0-spike` into `main` or open a PR. Then **Phase 1: intake filter + test corpus** (`worker/intake/`, per PLAN.md §5 and §9).
+**Choices the owner should know about:**
+- **Inside-out (inverted) meshes are a WARN (`inconsistent_normals`), not a REJECT.** PLAN's code name says "zero_or_negative_volume", but DECISIONS #4 says reject only zero or invalid volume, and slicers print inverted meshes fine. Only truly zero-volume (flat or empty) models are rejected.
+- **New WARN code `multi_color_not_supported`** for 3MFs that use more than one filament: they print in one color until KB-1 is fixed. (PLAN listed no rule for this.)
+- While a units warning is open, the overhang, base-contact and thin-wall checks are skipped (they'd be measured at the wrong scale). The worker re-runs the filter after the customer answers.
+- New deps: `embreex` (fast ray casting), `pymeshlab` (self-intersections), `rtree`, `networkx`, `lxml`, all installed in the venv only.
+
+**Open issues:** KB-8 (thresholds untuned on real files), KB-9 (printability warnings are as-uploaded only), KB-10 (approximate checks on huge meshes). See `docs/KNOWN_BUGS.md`.
+
+## Next: Phase 2 — Supabase schema, migrations, RLS, storage
+
+Needs the owner's OK before starting (CLAUDE.md ask-first rules):
+1. **Create a Supabase project** (Free tier, $0). Either the owner creates it, or Claude creates it with the Supabase connector after an explicit yes.
+2. **Tooling:** recommended is **Node.js LTS** (needed for Phase 4 anyway) so the Supabase CLI runs through `npx`, working against the cloud project with **no Docker**. RLS tests run as SQL against that project. Alternative: Docker Desktop plus a local Supabase stack (heavier, offline).
+
+Then: migrations in `supabase/migrations/` per SCHEMA.md (with the Phase 0/1 corrections: build volume 256×256×261, `draft_024`, filter codes above), seed data, storage buckets and policies, and RLS tests proving an anonymous user can't read another user's rows.
