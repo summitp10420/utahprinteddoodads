@@ -34,7 +34,7 @@ Free-form notes on any entity: `entity_type text`, `entity_id uuid`, `author_id 
 | model | text | `X2D`, `H2D`, … |
 | location_id | uuid → locations | |
 | status | printer_status | `active` / `maintenance` / `retired` |
-| build_volume_single_mm | numeric[3] | 256,256,260 |
+| build_volume_single_mm | numeric[3] | 256,256,261 |
 | build_volume_dual_mm | numeric[3] null | 235.5,256,256 |
 | nozzle_count | int | 2 |
 | nozzle_diameter_mm | numeric | 0.4 |
@@ -55,7 +55,7 @@ Free-form notes on any entity: `entity_type text`, `entity_id uuid`, `author_id 
 | name | text | exact Bambu profile name (found in Phase 0) |
 | slicer | text | `bambu_studio` / `orca` |
 | slicer_version | text | `2.9.2.62` |
-| preset_key | text null | `economy`, `draft_028`, `standard_020`, `fine_012` for process profiles |
+| preset_key | text null | `economy`, `draft_024`, `standard_020`, `fine_012` for process profiles |
 | overrides | jsonb | our tweaks applied on top |
 | active | boolean | |
 
@@ -109,7 +109,7 @@ One row per set of specs a customer tried (immutable; a change creates a new row
 |---|---|---|
 | upload_id | uuid | |
 | material_id | uuid | |
-| layer_preset | text | `draft_028` / `standard_020` / `fine_012` / `economy` |
+| layer_preset | text | `draft_024` / `standard_020` / `fine_012` / `economy` |
 | infill_pct | int | |
 | wall_count | int | |
 | supports | support_mode | `auto` / `tree` / `none` |

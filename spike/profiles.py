@@ -24,7 +24,8 @@ CHAIN_KEYS = ("inherits", "include")
 
 # Process presets the quote form maps to. First match wins.
 LAYER_PRESETS: dict[str, list[str]] = {
-    "draft_028": ["0.28mm Extra Draft", "0.28mm Draft", "0.28mm"],
+    # The X2D 0.4 nozzle has no 0.28 mm system process; 0.24mm Standard is the coarsest.
+    "draft_024": ["0.24mm Standard", "0.24mm Draft", "0.24mm"],
     "standard_020": ["0.20mm Standard", "0.20mm Strength", "0.20mm"],
     "fine_012": ["0.12mm Fine", "0.12mm High Quality", "0.12mm"],
 }
@@ -114,6 +115,8 @@ class ProfileIndex:
             if printer_hint.lower() not in name.lower():
                 continue
             if nozzle and f"{nozzle} nozzle" not in name:
+                continue
+            if "template" in name.lower():  # G-code template fragments, not printers
                 continue
             out.append(name)
         return sorted(out)

@@ -29,9 +29,9 @@ def tree(tmp_path):
     _w(r, "process", "0.20mm Standard @BBL X2D.json",
        {"name": "0.20mm Standard @BBL X2D", "type": "process", "inherits": "fdm_process_common",
         "compatible_printers": [MACHINE]})
-    _w(r, "process", "0.28mm Extra Draft @BBL X2D.json",
-       {"name": "0.28mm Extra Draft @BBL X2D", "type": "process", "inherits": "fdm_process_common",
-        "layer_height": "0.28", "compatible_printers": [MACHINE]})
+    _w(r, "process", "0.24mm Standard @BBL X2D.json",
+       {"name": "0.24mm Standard @BBL X2D", "type": "process", "inherits": "fdm_process_common",
+        "layer_height": "0.24", "compatible_printers": [MACHINE]})
     _w(r, "process", "0.20mm Standard @BBL X1C.json",
        {"name": "0.20mm Standard @BBL X1C", "type": "process", "inherits": "fdm_process_common",
         "compatible_printers": ["Bambu Lab X1 Carbon 0.4 nozzle"]})
@@ -62,7 +62,7 @@ def test_flatten_child_overrides_parent(tree):
 def test_find_process_and_filament(tree):
     idx = prof.ProfileIndex.scan(tree)
     assert idx.find_process(MACHINE, "standard_020") == "0.20mm Standard @BBL X2D"
-    assert idx.find_process(MACHINE, "draft_028") == "0.28mm Extra Draft @BBL X2D"
+    assert idx.find_process(MACHINE, "draft_024") == "0.24mm Standard @BBL X2D"
     assert idx.find_process(MACHINE, "fine_012") is None
     assert idx.find_filament(MACHINE) == "Bambu PLA Basic @BBL X2D"
 
@@ -80,7 +80,7 @@ def test_export_writes_manifest(tree, tmp_path):
     idx = prof.ProfileIndex.scan(tree)
     out = tmp_path / "out"
     written = prof.export(idx, MACHINE, out)
-    assert set(written) == {"machine", "process_standard_020", "process_draft_028", "filament_pla_basic"}
+    assert set(written) == {"machine", "process_standard_020", "process_draft_024", "filament_pla_basic"}
     flat = json.loads(written["filament_pla_basic"].read_text())
     assert flat["filament_density"] == ["1.26"]
     assert (out / "manifest.json").exists()

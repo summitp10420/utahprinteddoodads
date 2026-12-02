@@ -101,3 +101,52 @@ def test_summarize_falls_back_to_gcode_header(tmp_path):
     s = po.summarize(po.read_3mf(path))
     assert s["print_time_s"] == 1834
     assert s["grams_total"] == pytest.approx(6.42)
+
+
+RESULT_JSON = {
+    "error_string": "Success.", "return_code": 0,
+    "sliced_plates": [{
+        "id": 1, "total_predication": 827.9, "main_predication": 490.3,
+        "filaments": [{"id": 1, "filament_id": "GFA00", "total_used_g": 3.6563}],
+        "objects": [{"name": "cube", "bbox": {"width": 20.0, "depth": 21.0, "height": 22.0, "x": 1, "y": 2, "z": 0}}],
+        "feature_type_times": {"Outer wall": 106.2}, "warning_message": "",
+    }],
+}
+
+
+def test_parse_result_json():
+    r = po.parse_result_json(RESULT_JSON)
+    assert r["return_code"] == 0 and r["error"] == "Success."
+    assert r["grams_total"] == 3.6563
+    assert r["print_time_s"] == 827.9
+    assert r["plates"][0]["model_time_s"] == 490.3
+    assert r["plates"][0]["objects"][0]["size_mm"] == [20.0, 21.0, 22.0]
+
+
+def test_parse_result_json_failure():
+    r = po.parse_result_json({"error_string": "One of the plate is empty", "return_code": -50})
+    assert r["return_code"] == -50 and r["plates"] == [] and r["grams_total"] is None
+
+
+MODEL_SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <plate><metadata key="plater_id" value="1"/>
+    <model_instance><metadata key="object_id" value="2"/></model_instance>
+    <model_instance><metadata key="object_id" value="4"/></model_instance>
+  </plate>
+  <plate><metadata key="plater_id" value="2"/>
+    <model_instance><metadata key="object_id" value="6"/></model_instance>
+  </plate>
+</config>"""
+
+
+def test_instances_per_plate(tmp_path):
+    path = tmp_path / "a.3mf"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("Metadata/model_settings.config", MODEL_SETTINGS)
+    assert po.instances_per_plate(path) == [2, 1]
+
+
+def test_summarize_keeps_zero_weight():
+    info = {"plates": [{"prediction_s": 324.0, "weight_g": 0.0, "warnings": []}], "gcode": {}}
+    assert po.summarize(info)["grams_total"] == 0.0

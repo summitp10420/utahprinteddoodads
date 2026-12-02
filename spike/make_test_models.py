@@ -45,6 +45,8 @@ def build_models() -> dict[str, trimesh.Trimesh]:
         "tiny_inch_cube.stl": _box(1, 1, 1),
         # Two separate bodies in one file.
         "two_bodies.stl": two_cubes,
+        # ~327k triangles, 16 MB: slicer timing on a heavy mesh.
+        "sphere_327k.stl": trimesh.creation.icosphere(subdivisions=7, radius=40),
         # Larger than the build volume in every orientation: should fail.
         "too_big_300mm.stl": _box(300, 300, 300),
     }

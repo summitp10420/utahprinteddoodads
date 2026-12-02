@@ -20,6 +20,6 @@ python spike\parse_outputs.py spike\out\runs\cube_std\result.3mf
 | `make_test_models.py` | cube, overhang T, cylinder, tiny "inch" cube, two bodies, oversize |
 | `slice_spike.py` | case matrix, timings, logs, summaries |
 | `parse_outputs.py` | `slice_info.config` + G-code header + per-feature grams (model vs support) |
-| `FINDINGS.md` | **to write**: results and go/no-go |
+| `FINDINGS.md` | Phase 0 results and go/no-go (GO) |
 
 Everything in `spike/out/` is gitignored.

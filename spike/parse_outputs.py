@@ -178,11 +178,52 @@ def read_3mf(path: Path, diameter: float = FILAMENT_DIAMETER, density: float = P
     return result
 
 
+def parse_result_json(data: dict) -> dict:
+    """Summarize the result.json Bambu Studio's CLI writes to --outputdir.
+
+    This is the primary source (found in Phase 0): unrounded grams per filament,
+    total and model-only time, per-feature times and each object's bbox.
+    The CLI's bbox keys map as width = X, depth = Y, height = Z.
+    """
+    plates = []
+    for p in data.get("sliced_plates") or []:
+        plates.append({
+            "id": p.get("id"),
+            "print_time_s": p.get("total_predication"),
+            "model_time_s": p.get("main_predication"),
+            "grams": sum(f.get("total_used_g") or 0 for f in p.get("filaments") or []),
+            "filaments": [{"id": f.get("id"), "filament_id": f.get("filament_id"),
+                           "used_g": f.get("total_used_g")} for f in p.get("filaments") or []],
+            "objects": [{"name": o.get("name"),
+                         "size_mm": [o["bbox"].get("width"), o["bbox"].get("depth"), o["bbox"].get("height")]}
+                        for o in p.get("objects") or [] if "bbox" in o],
+            "feature_times_s": p.get("feature_type_times") or {},
+            "warning": p.get("warning_message") or "",
+        })
+    return {
+        "return_code": data.get("return_code"),
+        "error": data.get("error_string"),
+        "plates": plates,
+        "print_time_s": sum(p["print_time_s"] or 0 for p in plates) if plates else None,
+        "grams_total": round(sum(p["grams"] for p in plates), 4) if plates else None,
+    }
+
+
+def instances_per_plate(path: Path) -> list[int]:
+    """Count object instances on each plate of a (possibly unsliced) 3MF, from model_settings.config."""
+    with zipfile.ZipFile(path) as z:
+        if "Metadata/model_settings.config" not in z.namelist():
+            return []
+        root = ET.fromstring(z.read("Metadata/model_settings.config"))
+    return [len(plate.findall("model_instance")) for plate in root.iter("plate")]
+
+
 def summarize(info: dict) -> dict:
     """Collapse a read_3mf() result to the numbers the quote needs."""
     plates = info.get("plates") or []
-    time_s = sum(p["prediction_s"] or 0 for p in plates) or None
-    grams = sum(p["weight_g"] or 0 for p in plates) or None
+    # slice_info.config rounds weight to 0.01 g, so a tiny part can read 0.00; None only if absent.
+    time_s = sum(p["prediction_s"] or 0 for p in plates) if plates else None
+    grams = sum(p["weight_g"] or 0 for p in plates) if plates else None
     split = {"model_g": 0.0, "support_g": 0.0, "waste_g": 0.0, "total_g": 0.0}
     for g in info.get("gcode", {}).values():
         for k in split:

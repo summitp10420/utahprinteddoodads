@@ -111,7 +111,7 @@ Defaults in config (`filter.*`); every outcome stored with machine-readable code
 **REJECT**
 - `bad_file_type`, `unparseable`, `file_too_large` (>100 MB), `too_many_triangles` (>2M)
 - `zero_or_negative_volume`
-- `exceeds_build_volume` — can't fit 256×256×260 mm (or 235.5×256×256 mm when both nozzles are needed) in any of the tested orientations
+- `exceeds_build_volume` — can't fit 256×256×261 mm (or 235.5×256×256 mm when both nozzles are needed) in any of the tested orientations
 - `slicer_failed` — the slicer errored or produced no output
 - `unmappable_filament` (3MF) when no in-stock material is close enough
 
@@ -163,7 +163,7 @@ Runs on your Windows desktop through a Remote Control connection.
 1. Find the installed X2D machine/process/filament profiles in Bambu Studio 2.9.2.62 (`resources\profiles\BBL\`) and record their exact names. This also confirms the X2D's real specs.
 2. Slice a test STL headlessly with `bambu-studio.exe --slice` using the X2D machine profile + 0.20 mm Standard process + PLA Basic filament.
 3. Parse grams and print time from the output (`slice_info.config` / result JSON in the exported 3MF); bounding box from trimesh.
-4. Repeat for 0.28 / 0.12 layers, tree supports, infill/wall overrides, auto-orient, N copies arranged, dual-nozzle support.
+4. Repeat for 0.24 / 0.12 layers (the X2D has no 0.28 mm system process), tree supports, infill/wall overrides, auto-orient, N copies arranged, dual-nozzle support.
 5. If the Bambu CLI can't do it reliably, try OrcaSlicer CLI.
 6. Output: `spike/FINDINGS.md` with working command lines, timings, and anything that doesn't work.
 

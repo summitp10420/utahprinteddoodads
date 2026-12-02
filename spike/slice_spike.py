@@ -49,6 +49,7 @@ class Case:
     flags: list[str] = field(default_factory=list)  # extra CLI flags
     filaments: int = 1  # how many filament slots to load (2 = clean supports experiment)
     expect_fail: bool = False
+    slice: bool = True  # False = arrange/export only (used to count copies per plate)
     note: str = ""
 
 
@@ -57,7 +58,7 @@ class Case:
 #   support_type "normal(auto)|tree(auto)", support_filament / support_interface_filament "0|1|2"
 CASES: list[Case] = [
     Case("cube_std", "cube_20mm.stl", note="CORE CASE: must work"),
-    Case("cube_draft_028", "cube_20mm.stl", preset="draft_028"),
+    Case("cube_draft_024", "cube_20mm.stl", preset="draft_024"),
     Case("cube_fine_012", "cube_20mm.stl", preset="fine_012"),
     Case("cube_infill40_walls4", "cube_20mm.stl",
          process_overrides={"sparse_infill_density": "40%", "wall_loops": "4"}),
@@ -69,11 +70,15 @@ CASES: list[Case] = [
     Case("t_autoorient", "overhang_t.stl", flags=["--orient", "1", "--arrange", "1"],
          process_overrides={"enable_support": "1", "support_type": "tree(auto)"}),
     Case("cube_copies_4", "cube_20mm.stl", flags=["--clone-objects", "4", "--arrange", "1"],
-         note="flag name unverified; check cli_help.txt"),
-    Case("t_clean_supports", "overhang_t.stl", filaments=2,
+         note="verified: --clone-objects N --arrange 1"),
+    Case("t_clean_supports", "overhang_t.stl", filaments=2, expect_fail=True,
+         flags=["--filament-map", "1,2"],
          process_overrides={"enable_support": "1", "support_type": "tree(auto)",
                             "support_filament": "2", "support_interface_filament": "2"},
-         note="EXPERIMENTAL: support material from 2nd filament/nozzle"),
+         note="KNOWN CRASH in 2.9.2.62 (0xC0000005) whenever filament 2 is used; see FINDINGS.md"),
+    Case("cube_max_per_plate", "cube_20mm.stl", slice=False, flags=["--clone-objects", "150", "--arrange", "1"],
+         note="arrange only: count copies on plate 1 (overflow goes to plate 2)"),
+    Case("sphere_327k_timing", "sphere_327k.stl", note="heavy mesh timing"),
     Case("cylinder_timing", "cylinder_d30_h80.stl"),
     Case("tiny_inch_cube", "tiny_inch_cube.stl"),
     Case("two_bodies", "two_bodies.stl"),
@@ -101,7 +106,7 @@ def build_command(exe: Path, case: Case, machine: Path, process: Path, filament:
     return [
         str(exe),
         "--debug", "2",
-        "--slice", "0",  # 0 = all plates
+        *(["--slice", "0"] if case.slice else []),  # 0 = all plates
         "--load-settings", f"{machine};{process}",
         "--load-filaments", filaments,
         "--outputdir", str(run_dir),
@@ -157,16 +162,24 @@ def run_case(case: Case, exe: Path, files: dict[str, Path], models: Path, timeou
     rj = run_dir / "result.json"
     if rj.exists():
         try:
-            result["cli_result"] = json.loads(rj.read_text(encoding="utf-8"))
+            result["cli"] = parse_outputs.parse_result_json(json.loads(rj.read_text(encoding="utf-8")))
         except json.JSONDecodeError:
             result["cli_result_raw"] = rj.read_text(encoding="utf-8", errors="replace")[:4000]
+    if result.get("returncode") not in (None, 0) and "error" not in result:
+        result["error"] = (result.get("cli") or {}).get("error") or f"exit code {result['returncode']}"
 
     threemfs = sorted(run_dir.glob("*.3mf"))
-    if threemfs:
+    if threemfs and case.slice:
         info = parse_outputs.read_3mf(threemfs[0])
         (run_dir / "parsed.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
         result["summary"] = parse_outputs.summarize(info)
-        result["ok"] = bool(result["summary"].get("print_time_s"))
+        cli = result.get("cli") or {}
+        # A missing filament density (e.g. unflattened profiles) slices "successfully" with 0 g: treat as failure.
+        result["ok"] = (result.get("returncode") == 0 and bool(cli.get("print_time_s"))
+                        and (cli.get("grams_total") or 0) > 0)
+    elif threemfs:
+        result["copies_per_plate"] = parse_outputs.instances_per_plate(threemfs[0])
+        result["ok"] = result.get("returncode") == 0 and bool(result["copies_per_plate"])
     if case.expect_fail:
         result["ok"] = not result["ok"]  # a clean failure is the pass condition
     return result
@@ -175,14 +188,16 @@ def run_case(case: Case, exe: Path, files: dict[str, Path], models: Path, timeou
 def save_help(exe: Path) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     try:
-        proc = subprocess.run([str(exe), "--help"], capture_output=True, text=True, timeout=120,
+        # cwd=OUT: with no --outputdir the CLI drops a result.json in the current directory.
+        proc = subprocess.run([str(exe), "--help"], capture_output=True, text=True, timeout=120, cwd=OUT,
                               encoding="utf-8", errors="replace")
         text = (proc.stdout or "") + (proc.stderr or "")
     except (OSError, subprocess.TimeoutExpired) as e:
         text = f"failed to run --help: {e}"
     if not text.strip():
-        text = ("(--help printed nothing. bambu-studio.exe is a GUI app and may not write to the console. "
-                "Check %APPDATA%\\BambuStudio\\log\\ for CLI logs, or try running from cmd.exe.)")
+        text = ("(--help printed nothing. Confirmed in Phase 0: bambu-studio.exe 2.9.2.62 writes nothing to "
+                "stdout/stderr even when redirected, and its logs are encrypted. Option names were taken from "
+                "strings in BambuStudio.dll; see spike/FINDINGS.md.)")
     (OUT / "cli_help.txt").write_text(text, encoding="utf-8")
     print(f"Saved CLI help to {OUT / 'cli_help.txt'} ({len(text)} chars)")
 
@@ -192,12 +207,17 @@ def write_markdown(results: list[dict], path: Path) -> None:
              "|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         s = r.get("summary") or {}
+        cli = r.get("cli") or {}
         split = s.get("gcode_split_g") or {}
         note = r.get("error") or r["case"].get("note", "")
+        if r.get("copies_per_plate"):
+            note = f"copies per plate: {r['copies_per_plate']}. {note}"
+        grams = cli.get("grams_total")
+        t = cli.get("print_time_s")
         lines.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
-            r["case"]["id"], "✅" if r["ok"] else "❌", r.get("returncode", ""), r.get("elapsed_s", ""),
-            s.get("plates", ""), s.get("print_time_s", ""), s.get("grams_total", ""),
-            split.get("model_g", ""), split.get("support_g", ""), note))
+            r["case"]["id"], "PASS" if r["ok"] else "FAIL", r.get("returncode", ""), r.get("elapsed_s", ""),
+            len(cli.get("plates") or []) or s.get("plates", ""), "" if t is None else round(t),
+            "" if grams is None else round(grams, 3), split.get("model_g", ""), split.get("support_g", ""), note))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
