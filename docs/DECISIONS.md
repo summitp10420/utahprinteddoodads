@@ -26,3 +26,4 @@ Decisions the owner has made. Newest at the bottom. Don't re-ask these; propose 
 | 20 | 2026-12-02 | **No Railway.** Worker runs on the desktop. | |
 | 21 | 2026-12-02 | **Spec changes re-slice** (debounced, "Recalculating…" shown); only a completed-slice quote can be paid. Instant heuristic estimates are a later improvement. | |
 | 22 | 2026-12-02 | **Development moves to a local Claude Code session on the Windows desktop.** | Cloud sessions can't reach the Bambu Studio install; Remote Control folder sharing to cloud sessions didn't work on this Windows setup. |
+| 23 | 2026-12-02 | **Keep a user manual for the owner** (`docs/OPERATIONS.md`): procedures and a common-commands list, updated as each phase lands. Known bugs go in `docs/KNOWN_BUGS.md`. | Owner: "as we go, we should be building and keeping up to date a procedure document, and common commands list. Basically a user manual for me." |

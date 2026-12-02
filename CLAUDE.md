@@ -8,6 +8,8 @@ Instant-quote 3D printing service for McBrier Tools LLC (Salt Lake City, UT). **
 3. `SCHEMA.md`: database design (approved by the owner).
 4. `docs/DECISIONS.md`: every decision the owner has made so far, with reasons. Don't re-ask anything settled there.
 5. `docs/DESKTOP_SETUP.md`: Windows machine prerequisites.
+6. `docs/OPERATIONS.md`: the owner's manual (procedures + common commands).
+7. `docs/KNOWN_BUGS.md`: known bugs and deferred fixes.
 
 ## Where this runs
 - The owner's **Windows desktop** on the home LAN is both the dev machine and the slicing worker. Repo: `C:\Users\parke\Projects\utahprinteddoodads`.
@@ -16,6 +18,7 @@ Instant-quote 3D printing service for McBrier Tools LLC (Salt Lake City, UT). **
 
 ## Working rules (from the owner)
 - **Build one phase at a time and stop at the end of each phase** with a report: what was built, how it was tested, open issues, the next phase. Update `docs/STATUS.md` before stopping.
+- **Keep `docs/OPERATIONS.md` current** (owner's request): whenever a phase adds something the owner runs, checks or changes (commands, procedures, troubleshooting), update it in the same phase. Check every command in it still works before stopping. Log new known bugs in `docs/KNOWN_BUGS.md`.
 - **Ask before anything hard to reverse:** creating paid services or projects (Supabase, Vercel, Stripe, Shippo…), schema changes after Phase 2, anything touching money, installing system-wide software.
 - **Tell the owner plainly when something they asked for is a bad idea.** They want pushback, not compliance.
 - **Secrets** live only in `.env` files (gitignored). Commit `.env.example` with placeholder values. The Supabase **service role key** is only ever in `worker/.env` and server-side web env vars, never in browser code or `NEXT_PUBLIC_*` vars.

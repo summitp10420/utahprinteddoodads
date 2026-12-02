@@ -1,0 +1,137 @@
+# Operations manual
+
+How to run, check, update and fix Utah Printed Doodads. Kept up to date every phase.
+All commands are **PowerShell** on the desktop. Most start with `cd $repo`:
+
+```powershell
+$repo = 'C:\Users\parke\Projects\utahprinteddoodads'
+```
+
+---
+
+## 1. What runs where
+
+| Piece | Where | Notes |
+|---|---|---|
+| **Worker** (checks files, slices, quotes) | This desktop, scheduled task `UtahPrintedDoodadsWorker` | Starts at Windows logon and restarts itself. Must be running or the site shows "down for maintenance". |
+| **Bambu Studio 2.9.2.62** | This desktop | Used by the worker from the command line. You can still use the app normally. |
+| **Database + file storage** | Supabase project `utahprinteddoodads` (`dbbpixuorkeilsnlrasx`) | Dashboard: https://supabase.com/dashboard/project/dbbpixuorkeilsnlrasx |
+| **Website** | Local for now (Phase 4); Vercel later | See §5. |
+| **Code** | github.com/summitp10420/utahprinteddoodads, branch `main` | Local copy: `C:\Users\parke\Projects\utahprinteddoodads` |
+
+Secrets live only in `worker\.env` (and `web\.env.local` from Phase 4). Both are gitignored. Never paste keys into chat, email or committed files.
+
+---
+
+## 2. Common commands
+
+### Worker
+| What | Command |
+|---|---|
+| Is it running? | `Get-ScheduledTask -TaskName UtahPrintedDoodadsWorker \| Select-Object TaskName, State` |
+| Last 20 log lines | `Get-Content "$repo\worker\work\logs\worker.log" -Tail 20` |
+| Follow the log live (Ctrl+C to stop) | `Get-Content "$repo\worker\work\logs\worker.log" -Tail 20 -Wait` |
+| Stop | `Stop-ScheduledTask -TaskName UtahPrintedDoodadsWorker` |
+| Start | `Start-ScheduledTask -TaskName UtahPrintedDoodadsWorker` |
+| Restart (after an update or `.env` change) | `Stop-ScheduledTask -TaskName UtahPrintedDoodadsWorker; Start-ScheduledTask -TaskName UtahPrintedDoodadsWorker` |
+| Check setup (key, Bambu, database) | `cd "$repo\worker"; ..\.venv\Scripts\python.exe -m updworker check` |
+| Run in this window instead of the background (stop the task first) | `cd "$repo\worker"; ..\.venv\Scripts\python.exe -m updworker run` |
+| Install the background task | `powershell -ExecutionPolicy Bypass -File "$repo\worker\install_task.ps1"` |
+| Remove the background task | `powershell -ExecutionPolicy Bypass -File "$repo\worker\install_task.ps1" -Uninstall` |
+
+> **Note:** the worker loads its Python code and `.env` when it starts. After `git pull` or editing `worker\.env`, **restart** it.
+
+### Tests
+| What | Command | Expect |
+|---|---|---|
+| All Python tests (filter, worker with real slices, spike) | `cd $repo; .venv\Scripts\python.exe -m pytest worker\tests spike\tests -q` | `96 passed` (~45 s) |
+| Live end-to-end test (throwaway user + upload, cleans up) | `cd $repo; .venv\Scripts\python.exe worker\tests\e2e_supabase.py --external` | `E2E OK` |
+| Database / security tests (offline) | `cd "$repo\supabase"; npm test` | `pass 24` |
+
+`--external` lets the running background worker do the job. Without it the test runs its own worker, so stop the task first if you want a clean comparison.
+
+### File checks and slicing by hand
+| What | Command |
+|---|---|
+| Run the file check on any model | `cd "$repo\worker"; ..\.venv\Scripts\python.exe -m intake C:\path\to\part.stl` |
+| Same, with every measurement | `... -m intake C:\path\to\part.stl --full` |
+| Check a folder of real files (see §4.6) | `cd $repo; .venv\Scripts\python.exe worker\tests\run_realworld.py` |
+| List the X2D profiles Bambu Studio has | `cd $repo; .venv\Scripts\python.exe spike\profiles.py --list` |
+
+---
+
+## 3. Daily / routine
+
+1. **Is the site able to quote?** It is when the worker is running and has checked in within 60 s. Quick check: `Get-Content "$repo\worker\work\logs\worker.log" -Tail 5`. Recent lines, or a quiet log after "started", is fine.
+2. **Keep the PC awake.** Settings → System → Power & battery → Screen and sleep → **Never** when plugged in. Sleeping means "down for maintenance".
+3. **After a Windows restart:** the worker starts by itself when you log in. If you're not logged in, it isn't running.
+
+---
+
+## 4. Procedures
+
+### 4.1 Update the code on this desktop
+```powershell
+cd $repo
+git pull
+.venv\Scripts\python.exe -m pip install -r worker\requirements.txt
+Stop-ScheduledTask -TaskName UtahPrintedDoodadsWorker; Start-ScheduledTask -TaskName UtahPrintedDoodadsWorker
+.venv\Scripts\python.exe worker\tests\e2e_supabase.py --external
+```
+
+### 4.2 Replace (rotate) the Supabase secret key
+Do this if the key may have leaked, or once a year.
+1. Supabase → Project Settings → **API Keys** → Secret keys → **Add new secret key** (name it `desktop-worker-YYYY`).
+2. `notepad "$repo\worker\.env"`, replace the value of `SUPABASE_SERVICE_ROLE_KEY`, save.
+3. Restart the worker (§2) and run `python -m updworker check`.
+4. Once the website is deployed, update the key there too (§5).
+5. Back in Supabase, **delete the old key**.
+
+### 4.3 Change a price or setting
+Settings are versioned: you never edit a value in place. Inserting a new row retires the old one, and existing quotes keep the rates they were made with. Until the admin screen exists (Phase 6), use the Supabase **SQL Editor**:
+```sql
+insert into config (key, value) values ('markup', '1.25');     -- numbers as JSON
+insert into config (key, value, is_public) values ('order_minimum_cents', '1200', true);
+select key, value, version from config where is_current order by key;   -- see current values
+```
+Keys and starting values are in PLAN.md §4. Money keys end in `_cents` (1200 = $12.00).
+
+### 4.4 Put a material in or out of stock
+```sql
+update materials set in_stock = false where brand_line = 'Bambu PLA Basic' and color_name = 'White';
+```
+
+### 4.5 After updating Bambu Studio
+Profile names can change between versions, and the worker needs the exact names.
+1. Stop the worker.
+2. `cd $repo; .venv\Scripts\python.exe spike\profiles.py --list`. Check the names match the `slicer_profiles` table (SQL: `select kind, name, preset_key from slicer_profiles;`).
+3. Run the Python tests (§2). The worker tests slice for real.
+4. Start the worker and run the live end-to-end test.
+5. If names changed, ask Claude to add new `slicer_profiles` rows rather than editing by hand.
+
+### 4.6 Tune the file checks with real files (KNOWN_BUGS KB-8)
+1. Copy 10–20 real models into `$repo\worker\tests\realworld\` (gitignored).
+2. Optional: add `expected.json` there, e.g. `{"bracket.stl": "pass", "broken.stl": "reject"}`.
+3. Run `.venv\Scripts\python.exe worker\tests\run_realworld.py` and send Claude the summary.
+
+### 4.7 Restore the FairPrice project
+It was paused on 2026-12-02 to free a free-plan slot. Restoring it means pausing another project, or moving McBrier Tools to Pro. Supabase dashboard → FairPrice → Restore.
+
+---
+
+## 5. Website (Phase 4)
+_Filled in as Phase 4 is built._
+
+---
+
+## 6. Troubleshooting
+
+| Symptom | Look at | Usual fix |
+|---|---|---|
+| Site says "down for maintenance" | Is the task running? Log tail. PC asleep? | Start/restart the worker (§2); keep the PC awake (§3) |
+| `updworker check` says a key problem | `worker\.env` | Paste the secret key again (§4.2), restart |
+| Uploads stuck on "checking" | Log for `task filter … failed` | Usually network: the worker retries 3 times. After that see KNOWN_BUGS KB-15 |
+| A quote failed ("slice failed") | Log line `slice … failed: …`; slicer files in `worker\work\runs\` (newest folder) | Exit −50 = model off the plate / too big. −100 = Bambu couldn't slice it. Open the STL in Bambu Studio to see why |
+| Worker crashes repeatedly | `worker\work\logs\worker.log` | Run `updworker check`, then `run` in a window to watch errors |
+
+Known issues and workarounds: `docs/KNOWN_BUGS.md`. Project status: `docs/STATUS.md`.
