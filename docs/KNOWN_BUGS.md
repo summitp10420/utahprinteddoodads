@@ -1,0 +1,63 @@
+# Known bugs and open issues
+
+Things we know are wrong or unverified and have chosen to work around for now so we keep moving toward the MVP. Add new entries at the bottom with the next ID. When one is fixed, set **Status** to Fixed with the date and commit, and keep the entry.
+
+**Severity:** 🔴 blocks a POC feature · 🟠 wrong numbers or risk to customers or the printer · 🟡 minor / cosmetic / diagnostics
+
+**Test tomorrow?** marks items with a cheap test, and whether the owner has to do it (needs the Bambu Studio GUI or the printer).
+
+## Summary
+
+| ID | Sev | Area | Title | Status | Test tomorrow? |
+|---|---|---|---|---|---|
+| KB-1 | 🔴 | slicer | CLI crashes when a second filament is used (clean supports, multi-color) | Open: features hidden | Yes, owner (GUI, 5 min) |
+| KB-2 | 🟠 | pricing | Per-plate start-up time (~5 min) is charged N times for N copies | Open: decide in Phase 3/5 | No: needs a decision |
+| KB-3 | 🟠 | slicer / ops | Worker's sliced 3MF has an empty `printer_model_id`; printability from Bambu Studio unverified | Open | Yes, owner (GUI + printer) |
+| KB-4 | 🟠 | slicer | Unflattened profiles slice "successfully" with 0 g | Mitigated in spike; worker must guard | No |
+| KB-5 | 🟡 | slicer | `--clone-objects` likely can't be combined with a 3MF input | Open: untested | Yes, Claude |
+| KB-6 | 🟡 | slicer | `bambu-studio.exe --help` prints nothing; app logs are encrypted | Won't fix (Bambu) | No |
+| KB-7 | 🟡 | slicer | Slice wall-clock time varies 2–5× run to run on the desktop | Open | Yes, Claude |
+
+---
+
+### KB-1 · CLI crashes when a second filament is used
+- **Severity:** 🔴 (blocks clean supports and multi-color, both deferred past the POC)
+- **Found:** 2026-12-01, Phase 0. Details in `spike/FINDINGS.md` → "Open problem".
+- **Symptom:** `bambu-studio.exe` exits `0xC0000005` (access violation in `BambuStudio.dll`) and writes no `result.json` whenever filament 2 is actually used: supports on filament 2, or an object assigned to filament 2. Loading two filaments is fine as long as only filament 1 is used. Same crash on the H2D profile; the A1 returns −100.
+- **Already tried:** `--filament-map`, `--filament-map-mode Manual`, sized `filament_nozzle_map`/`filament_map_2`/`filament_volume_map`, sized flush arrays, a support filament profile as filament 2, `--load-filament-ids`, and slicing an edited 3MF project.
+- **Workaround:** the quote form doesn't offer clean supports or multi-color. `spec_selections.clean_supports` stays false. Uploaded multi-color 3MFs are flagged by the intake filter and print in one color (see Phase 1).
+- **Next test (owner, ~5 min):** in the Bambu Studio GUI, load `spike/out/models/overhang_t.stl` on the X2D, add a second PLA Basic filament, turn on tree supports with support and interface filament = 2, then **save the project without slicing** as `spike/out/gui_clean_supports.3mf`. Claude then runs the CLI on it. If the GUI-made project slices, we build projects the way the GUI does. Otherwise: retry after the next Bambu Studio update, or try OrcaSlicer (ask before installing).
+
+### KB-2 · Per-plate start-up time is charged N times
+- **Severity:** 🟠 (overcharge, small)
+- **Found:** 2026-12-01, Phase 0.
+- **Detail:** the slicer's `total_predication` includes about 287 s of start G-code (heating, calibration) per plate. PLAN prices quantity as N × single-part price, so N copies pay that start-up N times. Example: 10 copies pay about 47 min of machine time that is spent once (≈ $0.57 at the $0.73/hr estimate).
+- **Proposed fix:** price per part from `main_predication` (model-only time) plus a one-time "plate setup" time, or accept it as a small margin. **Owner decision** when building the quote (Phase 3/5).
+
+### KB-3 · Sliced 3MF printability unverified
+- **Severity:** 🟠 (operator workflow risk)
+- **Found:** 2026-12-01, Phase 0.
+- **Detail:** `Metadata/slice_info.config` in the CLI-exported 3MF has `printer_model_id=""`. Bambu Studio or the printer might refuse it, or re-slice it.
+- **Next test (owner, needs the printer):** open `spike/out/runs/cube_std/result.3mf` in Bambu Studio, check that it shows as an X2D plate, and print it (a 20 mm cube, about 14 min). Fallback: the operator re-slices in the GUI with the settings recorded in `slice_results.settings_used`.
+
+### KB-4 · Unflattened profiles report 0 g
+- **Severity:** 🟠 (a free quote if unguarded)
+- **Found:** 2026-12-01, Phase 0.
+- **Detail:** passing raw system profile files (with `inherits`) to the CLI returns "Success." with 0 g, because filament density isn't resolved.
+- **Mitigation:** always pass flattened profiles (`spike/profiles.py`). The spike runner treats 0 g as a failure. **The Phase 3 worker must do the same** (0 g or 0 s → `slicer_failed`).
+
+### KB-5 · `--clone-objects` with a 3MF input
+- **Severity:** 🟡
+- **Found:** 2026-12-01, Phase 0 (from an error string in the DLL: "can not load 3mf when set loaded_filament_ids or clone_objects").
+- **Impact:** max-copies-per-plate for uploaded 3MF projects may need a different method (for example, export the meshes to STL and arrange those).
+- **Next test (Claude):** run arrange-only with `--clone-objects 50` on a 3MF.
+
+### KB-6 · CLI has no help output; logs encrypted
+- **Severity:** 🟡 (diagnostics only)
+- **Detail:** `--help` writes nothing even with redirected handles. `%APPDATA%\BambuStudio\log` files are encrypted. Option names came from strings in `BambuStudio.dll`. Crashes are visible in the Windows Application event log (Event ID 1000).
+- **Status:** won't fix (Bambu's behavior). Diagnose with `result.json`, exit codes and the event log.
+
+### KB-7 · Slice time varies a lot between runs
+- **Severity:** 🟡 (affects the "Recalculating…" estimate and worker throughput)
+- **Detail:** the same 327k-triangle slice took 26–37 s across runs (11 s by the slicer's own internal timers), and small parts took 1–9 s. The desktop is a 4-core laptop-class CPU (i7-1165G7) doing other work.
+- **Next test (Claude):** time 10 runs while idle vs. busy. Consider running the worker's slicer process at a higher priority, or warn customers that big files take up to about 2 min.
