@@ -1,0 +1,5 @@
+trimesh>=4.4
+numpy>=1.26
+scipy>=1.11       # trimesh body_count / graph ops
+manifold3d>=2.4   # boolean union for test models
+pytest>=8
