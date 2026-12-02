@@ -16,7 +16,7 @@ $repo = 'C:\Users\parke\Projects\utahprinteddoodads'
 | **Worker** (checks files, slices, quotes) | This desktop, scheduled task `UtahPrintedDoodadsWorker` | Starts at Windows logon and restarts itself. Must be running or the site shows "down for maintenance". |
 | **Bambu Studio 2.9.2.62** | This desktop | Used by the worker from the command line. You can still use the app normally. |
 | **Database + file storage** | Supabase project `utahprinteddoodads` (`dbbpixuorkeilsnlrasx`) | Dashboard: https://supabase.com/dashboard/project/dbbpixuorkeilsnlrasx |
-| **Website** | This desktop for now (`npm run dev`, http://localhost:3000); Vercel later | See §5. |
+| **Website** | **https://utahprinteddoodads.vercel.app** (Vercel, team McBrier Tools, Hobby). Also runs locally with `npm run dev` | See §5. |
 | **Code** | github.com/summitp10420/utahprinteddoodads, branch `main` | Local copy: `C:\Users\parke\Projects\utahprinteddoodads` |
 
 Secrets live only in `worker\.env` (and `web\.env.local` from Phase 4). Both are gitignored. Never paste keys into chat, email or committed files.
@@ -145,7 +145,19 @@ update locations set address = '{"line1": "...", "city": "Salt Lake City", "stat
 
 ## 5. Website
 
-Runs on this desktop for now. Nobody else can reach it until it's deployed to Vercel (needs your OK).
+Live at **https://utahprinteddoodads.vercel.app** (test mode: no real orders). Vercel dashboard: https://vercel.com/mcbtools/utahprinteddoodads
+
+### How it gets updated (Vercel)
+- **Automatic:** every push to `main` on GitHub deploys to production. Pushes to other branches make a *preview* deployment with its own URL (see the Vercel dashboard → Deployments).
+- **Manual** (deploy exactly what's on this PC; uploads only `web/`):
+  ```powershell
+  cd $repo; npx vercel deploy --prod --yes --scope mcbtools
+  ```
+- **Settings/secrets:** Vercel dashboard → Settings → Environment Variables. Secrets are stored as *sensitive* (write-only). After changing one, **redeploy** (Deployments → ⋯ → Redeploy) for it to take effect.
+- **Live test** (throwaway users, cleans up): `cd "$repo\web"; node --env-file=.env.local scripts/e2e.mjs --base https://utahprinteddoodads.vercel.app` (expect `WEB E2E OK`).
+- Turn on **two-factor authentication** for the Vercel account: https://vercel.com/account/settings/authentication
+
+### Running it locally
 
 ### Commands
 | What | Command |
@@ -168,7 +180,7 @@ Runs on this desktop for now. Nobody else can reach it until it's deployed to Ve
 4. Change settings (layer height, infill, supports, quantity): the quote recalculates.
 5. Checkout is not built yet (Phase 5).
 
-Needs **anonymous sign-ins enabled** in Supabase (Authentication → Sign In / Providers → "Allow anonymous sign-ins"). Without it, uploads fail with "We couldn't start your session".
+Needs **anonymous sign-ins enabled** in Supabase (on since 2026-12-02). If it's ever turned off, uploads fail with "We couldn't start your session".
 
 > Quotes open only in the browser that created them. After checkout, the order opens anywhere from the link in the confirmation email.
 

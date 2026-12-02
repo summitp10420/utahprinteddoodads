@@ -10,7 +10,7 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 | 2. Supabase schema, migrations, RLS, storage | ✅ Done 2026-12-02: deployed to project `utahprinteddoodads` (`dbbpixuorkeilsnlrasx`). See `supabase/README.md` |
 | 3. Desktop worker | ✅ Done 2026-12-02: live on the desktop as a scheduled task; end-to-end tested against the real project |
 | 4. Web UI | ✅ Done 2026-12-02 (local), merged to `main`; real anonymous visitor flow verified |
-| 5. Stripe checkout + Stripe Tax + email | 🟡 Code written (branch `phase-5-checkout`); **waiting on Stripe test key, Gmail app password, Vercel login** |
+| 5. Stripe checkout + Stripe Tax + email | 🟡 Code written; site live on Vercel; **waiting on Stripe test key + Gmail app password** |
 | 6. Admin queue | ⬜ |
 | 7. Deferred items | ⬜ not scheduled |
 
@@ -94,7 +94,7 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 **Waiting on the owner (see OPERATIONS.md §4.8):**
 1. `STRIPE_SECRET_KEY` (sk_test_…) in `web\.env.local`.
 2. Gmail app password + `SMTP_USER` / `EMAIL_FROM` / `ADMIN_EMAIL` in `web\.env.local`.
-3. `npx vercel login` (then Claude links, sets env vars, deploys, and registers the Stripe webhook against the Vercel URL).
+3. ~~Vercel login~~ **Done 2026-12-02:** deployed to **https://utahprinteddoodads.vercel.app**; root `.vercelignore` uploads only `web/`; env vars set as sensitive; GitHub auto-deploy on push to `main`; **web e2e 24/24 against production**. Stripe and SMTP env vars get added on Vercel once filled in locally.
 4. Optional: Stripe Tax → Registrations → Utah (test mode).
 
 **Then:** a real test-mode payment with card 4242 (local, then on Vercel), webhook delivery, emails received, and an e2e script for checkout.

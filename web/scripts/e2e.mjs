@@ -90,7 +90,8 @@ async function main() {
   const economy = specs.find((s) => s.is_economy_default);
   check("Economy spec created", !!economy, economy?.layer_preset);
   const q1 = await call(a, "/api/quotes", { spec_selection_id: economy.id });
-  check("Economy quote priced", q1.status === 200 && q1.body.quote.total_cents >= 1000,
+  const { data: minRow } = await admin.from("config").select("value").eq("key", "order_minimum_cents").eq("is_current", true).single();
+  check("Economy quote priced (at least the current minimum)", q1.status === 200 && q1.body.quote.total_cents >= Number(minRow.value),
     q1.body.quote && `$${(q1.body.quote.total_cents / 100).toFixed(2)} (${q1.body.quote.line_items.map((l) => l.kind).join(", ")})`);
 
   // 2. Change settings: Fine, 40% infill, 3 walls, quantity 5 -> re-slice -> quote x5

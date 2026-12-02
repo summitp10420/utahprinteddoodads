@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { adminClient } from "@/lib/server";
 
@@ -10,6 +11,7 @@ export default function TermsPage() {
 }
 
 async function Terms() {
+  await connection(); // read the terms in effect at request time, not at build time
   const { data } = await adminClient().from("terms_versions").select("version, body_md, effective_at")
     .lte("effective_at", new Date().toISOString()).order("effective_at", { ascending: false }).limit(1).single();
   if (!data) return <p>No terms published yet.</p>;

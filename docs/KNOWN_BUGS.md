@@ -30,6 +30,7 @@ Things we know are wrong or unverified and have chosen to work around for now so
 | KB-18 | 🟡 | web | Quote page polls every 3 s while open; no live push | Accepted for POC | No |
 | KB-19 | 🟠 | worker | 100% infill failed to slice (Bambu exit −18) | Fixed 2026-12-02 | No |
 | KB-20 | 🟠 | ops | `Stop-ScheduledTask` left the worker running old code | Fixed 2026-12-02 | No |
+| KB-21 | 🟡 | web | `/terms` broke the production build (date read during prerender) | Fixed 2026-12-02 | No |
 
 ---
 
@@ -145,3 +146,6 @@ Things we know are wrong or unverified and have chosen to work around for now so
 - **Cause:** `Stop-ScheduledTask` ends the PowerShell wrapper (`run_worker.ps1`) but not its Python child, so the old worker kept running old code.
 - **Fix:** `worker/stop_worker.ps1` and `worker/restart_worker.ps1` stop the Python process too, and `run_worker.ps1` ends any leftover worker when it starts, so there's never more than one. The manual now uses these scripts.
 
+### KB-21 · `/terms` failed the production build (fixed)
+- **Found:** 2026-12-02, first Vercel deploy. The page read the current date while Next.js prerendered it, which Next 16 refuses with cache components.
+- **Fix:** the page calls `connection()` so it renders per request. **Lesson:** run `npm run build` before every deploy (now in §5 of the manual).
