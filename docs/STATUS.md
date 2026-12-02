@@ -6,7 +6,7 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 |---|---|
 | Planning (PLAN.md, SCHEMA.md) | ✅ Approved by owner 2026-12-02 |
 | 0. Slicer spike | ✅ Done 2026-12-01: **GO**, merged to `main`. See `spike/FINDINGS.md` |
-| 1. Intake filter + test corpus | ✅ Done 2026-12-01 (branch `phase-1-intake-filter`). See `worker/README.md` |
+| 1. Intake filter + test corpus | ✅ Done 2026-12-01, merged to `main`. See `worker/README.md` |
 | 2. Supabase schema, migrations, RLS, storage | ⬜ |
 | 3. Desktop worker | ⬜ |
 | 4. Web UI | ⬜ |
