@@ -10,7 +10,7 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 | 2. Supabase schema, migrations, RLS, storage | ✅ Done 2026-12-02: deployed to project `utahprinteddoodads` (`dbbpixuorkeilsnlrasx`). See `supabase/README.md` |
 | 3. Desktop worker | ✅ Done 2026-12-02: live on the desktop as a scheduled task; end-to-end tested against the real project |
 | 4. Web UI | ✅ Done 2026-12-02 (local), merged to `main`; real anonymous visitor flow verified |
-| 5. Stripe checkout + Stripe Tax + email | 🟡 Code written; site live on Vercel; **waiting on Stripe test key + Gmail app password** |
+| 5. Stripe checkout + Stripe Tax + email | ✅ Done 2026-12-03, live on Vercel, merged to `main` |
 | 6. Admin queue | ⬜ |
 | 7. Deferred items | ⬜ not scheduled |
 
@@ -78,28 +78,25 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 
 **New known issues:** KB-16 (small parts all hit the $10 minimum: pricing decision), KB-17 (quote tied to one browser until Phase 5), KB-18 (polling).
 
-## Current phase: 5 — Checkout + email 🟡
+## Last completed: Phase 5 — Checkout + email ✅ (live)
 
-**Done so far (branch `phase-5-checkout`):**
-- `POST /api/checkout`: checks the quote is active, unexpired and owned by the visitor, that every warning was accepted and that the current terms were accepted. It saves the email, creates the order (`awaiting_payment`, pickup, terms version and time, `needs_review_reason`), creates or updates the Stripe customer with the pickup address (Stripe Tax at the shop, DECISIONS #5), and opens a Stripe Checkout session (test keys only; tax code general goods). If Stripe Tax isn't set up, it falls back to no tax and flags the order `tax_not_calculated`.
-- `POST /api/stripe/webhook`: signature-verified, idempotent (`stripe_events`); paid → `transition_order` paid → in_review; expired → expired.
-- Order page `/orders/[id]?t=…`: a signed link (no login) that also confirms the payment with Stripe on return, so local testing works without webhooks. Terms page `/terms`. Checkout form on the quote page.
-- Emails via Gmail SMTP: customer confirmation and an admin "new paid order" alert, with the order link.
-- 15 web unit tests (signed links, live-key refusal, email skip, pricing, spec hash).
-- Owner settings applied: **$5 minimum** (DECISIONS #24), **test pickup address** (#25).
-- Fixed: 100% infill (KB-19); worker stop/restart (KB-20, new `stop_worker.ps1` / `restart_worker.ps1`).
+**Built:** checkout route (quote, terms and warning checks; order; Stripe customer at the pickup address; Stripe Checkout with Stripe Tax and a no-tax fallback), signature-verified idempotent webhook, order page by signed link (also confirms payment on return), terms page, Gmail order emails (customer + admin). The site is deployed at **https://utahprinteddoodads.vercel.app** (Vercel Hobby, team McBrier Tools, auto-deploy from `main`).
 
-**Change from the plan, for the owner to confirm:** emails carry a **signed private order link** instead of a Supabase magic link (DECISIONS #15). Supabase's built-in email sends only about 2 messages an hour, and the link works the same for the customer.
+**Tested:**
+- Owner test orders **UPD-1001…1004** on production with Stripe test card: paid → in review, history and audit, quote converted, `warn_accepted` flag, Stripe Tax ran ($0, no Utah registration).
+- Webhook 400 (secret mismatch) fixed by the owner; a resent event was processed without double-counting.
+- Emails: a Gmail test from the desktop, then UPD-1004 delivered both the customer confirmation and the admin alert after KB-22 was fixed.
+- Final run: web 15 unit, database 24, Python 97, and live web e2e 24/24.
 
-**Waiting on the owner (see OPERATIONS.md §4.8):**
-1. `STRIPE_SECRET_KEY` (sk_test_…) in `web\.env.local`.
-2. Gmail app password + `SMTP_USER` / `EMAIL_FROM` / `ADMIN_EMAIL` in `web\.env.local`.
-3. ~~Vercel login~~ **Done 2026-12-02:** deployed to **https://utahprinteddoodads.vercel.app**; root `.vercelignore` uploads only `web/`; env vars set as sensitive; GitHub auto-deploy on push to `main`; **web e2e 24/24 against production**. Stripe and SMTP env vars get added on Vercel once filled in locally.
-4. Optional: Stripe Tax → Registrations → Utah (test mode).
+**Fixed along the way:** KB-19 (100% infill), KB-20 (worker stop/restart), KB-21 (`/terms` build), KB-22 (live email + order page).
 
-**Verified live (2026-12-03):** owner order **UPD-1001** on https://utahprinteddoodads.vercel.app: upload → warning accepted → terms → Stripe Checkout (test card) → **$10.37 paid**, Stripe Tax ran at 84103 ($0: no Utah registration yet) → order `in_review`, quote converted, history and audit written, flagged `warn_accepted`. The webhook first returned 400 (the Vercel signing secret didn't match the endpoint); the owner fixed it, and a Stripe **Resend → 200** was processed without double-counting (still 1 order, 1 payment, 3 history rows).
+**Open:** KB-23 (no automated checkout test), KB-24 (no Utah tax registration), KB-16 (pricing still mostly handling fee), KB-17/18, plus the earlier slicer items (KB-1 second filament, KB-2 per-plate start-up time, KB-13 3MF settings).
 
-**Still to do:** Gmail settings in Vercel (then a test order should send both emails), optionally the Utah registration in Stripe Tax, the Stripe test key in `web\.env.local` for a local automated checkout test, then the phase wrap-up and merge.
+## Next: Phase 6 — Admin queue
+Owner-only admin pages on the same site (Supabase login with `app_metadata.role = admin`):
+- **Order queue:** paid / in review / on hold, with file, settings, accepted warnings, customer, and a download of the sliced 3MF.
+- **Actions** through `transition_order`: approve, refuse (with reason and a **Stripe refund**), on hold, printing, printed / failed print (reprint = new attempt), ready for pickup (emails the customer the pickup details), completed. Admin notes, and print attempts / failures (`print_jobs`).
+- **Rates/config editor** (versioned, with a quote preview), **material stock toggles**, the pickup address, and a failed worker tasks list with retry (KB-15).
+- An automated checkout test (KB-23).
 
-## Next: Phase 5 — Checkout + email
-Stripe Checkout (test mode) with Stripe Tax, webhook → payment + order status (`transition_order`), terms acceptance (stored with version and time), email capture with a magic link to the order, confirmation emails via Gmail SMTP. **Needs the owner:** a Stripe account in test mode (with Stripe Tax and the Utah registration in test mode), a Gmail app password, and the shop pickup address for tax. Deploying to Vercel (Hobby) can happen here or later, with the owner's OK.
+**Needs from the owner:** the email you want to log in to the admin pages with. Claude creates the login and sets your admin role.

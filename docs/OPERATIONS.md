@@ -46,7 +46,7 @@ Secrets live only in `worker\.env` (and `web\.env.local` from Phase 4). Both are
 ### Tests
 | What | Command | Expect |
 |---|---|---|
-| All Python tests (filter, worker with real slices, spike) | `cd $repo; .venv\Scripts\python.exe -m pytest worker\tests spike\tests -q` | `96 passed` (~45 s) |
+| All Python tests (filter, worker with real slices, spike) | `cd $repo; .venv\Scripts\python.exe -m pytest worker\tests spike\tests -q` | `97 passed` (~60 s) |
 | Live end-to-end test (throwaway user + upload, cleans up) | `cd $repo; .venv\Scripts\python.exe worker\tests\e2e_supabase.py --external` | `E2E OK` |
 | Database / security tests (offline) | `cd "$repo\supabase"; npm test` | `pass 24` |
 
@@ -163,7 +163,7 @@ Live at **https://utahprinteddoodads.vercel.app** (test mode: no real orders). V
 | What | Command |
 |---|---|
 | Start the site (keep the window open; Ctrl+C stops it) | `cd "$repo\web"; npm run dev` then open http://localhost:3000 |
-| Website unit tests | `cd "$repo\web"; npm test` (expect `8 passed`) |
+| Website unit tests | `cd "$repo\web"; npm test` (expect `15 passed`) |
 | Website end-to-end test (site must be running in another window) | `cd "$repo\web"; npm run e2e` (expect `WEB E2E OK`, ~2 min) |
 | Production build check | `cd "$repo\web"; npm run build` |
 | Install/refresh packages after `git pull` | `cd "$repo\web"; npm install` |
@@ -186,6 +186,36 @@ Needs **anonymous sign-ins enabled** in Supabase (on since 2026-12-02). If it's 
 
 ---
 
+## 5b. Orders (until the admin screen, Phase 6)
+
+**How an order flows:** quote → customer enters email, accepts terms → Stripe Checkout (test mode) → paid → automatically moved to **"in review"** → you review and print. Every paid order waits for you; nothing prints by itself.
+
+**When a new order comes in:**
+1. You get an email **"New paid order UPD-…"** at `ADMIN_EMAIL` (your Gmail, set in the env vars), with the file, settings, price, the customer's email, why it needs review (e.g. `warn_accepted`: the customer accepted a file warning; `tax_not_calculated`), and a link to the order page.
+2. The customer gets **"Order UPD-… received"** with their own link. Links are signed (no login) and work on any device.
+3. The sliced 3MF is in Supabase → Storage → `sliced` → `<upload id>/…`. Download it and open it in Bambu Studio to print (manual printing, PLAN.md §1).
+
+**Until Phase 6, look orders up in the Supabase SQL Editor:**
+```sql
+select order_number, status, needs_review_reason, created_at from orders order by created_at desc;
+-- the sliced file for an order:
+select o.order_number, s.sliced_3mf_path from orders o join quotes q on q.id = o.quote_id
+  join slice_results s on s.id = q.slice_result_id order by o.created_at desc;
+```
+Status changes (approve, printing, ready for pickup…) and refunds come with the admin screen. Until then, refund in the Stripe dashboard (Test mode) → Payments → the payment → Refund.
+
+**Test payments:** card 4242 4242 4242 4242, any future date, any CVC/ZIP. Test mode only: the site refuses live Stripe keys.
+
+**Sales tax:** Stripe Tax runs at the pickup address. It shows $0 until Utah is added under Stripe → Tax → Registrations.
+
+**Email:** sent from your Gmail with the app password (§4.8). If emails stop, check the website logs:
+```powershell
+cd $repo; npx vercel logs --scope mcbtools --since 1h
+```
+Look for `email "…" failed`. "Username and Password not accepted" means `SMTP_USER`/`SMTP_PASSWORD` on Vercel are wrong or still placeholders. Update them and redeploy.
+
+---
+
 ## 6. Troubleshooting
 
 | Symptom | Look at | Usual fix |
@@ -198,6 +228,7 @@ Needs **anonymous sign-ins enabled** in Supabase (on since 2026-12-02). If it's 
 | Site: "We couldn't start your session" | Supabase → Authentication → Sign In / Providers | Turn on **Allow anonymous sign-ins** |
 | Site stuck on "Recalculating…" for minutes | Worker log; is the worker running? | Start/restart the worker; the page picks up the result by itself |
 | Paid orders don't show "paid" until the customer returns to the site; Stripe → Webhooks shows **400** deliveries | Stripe → Developers → Webhooks → the `utahprinteddoodads.vercel.app` endpoint → failed event | `STRIPE_WEBHOOK_SECRET` doesn't match **this** endpoint's signing secret (another endpoint's secret, or a stray space). Re-copy it into Vercel, redeploy, then **Resend** the failed event (expect 200). Resending an already-paid order is safe |
+| Customer or admin didn't get an order email | `npx vercel logs --scope mcbtools --since 1h` → `email … failed` | Fix the SMTP values on Vercel (§4.8) and redeploy. The order itself is unaffected |
 | Quote page says "Quote not found" | Opened in a different browser or a private window? | Quotes only open in the browser that created them (until Phase 5) |
 
 Known issues and workarounds: `docs/KNOWN_BUGS.md`. Project status: `docs/STATUS.md`.

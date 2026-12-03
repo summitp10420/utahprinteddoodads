@@ -31,6 +31,9 @@ Things we know are wrong or unverified and have chosen to work around for now so
 | KB-19 | 🟠 | worker | 100% infill failed to slice (Bambu exit −18) | Fixed 2026-12-02 | No |
 | KB-20 | 🟠 | ops | `Stop-ScheduledTask` left the worker running old code | Fixed 2026-12-02 | No |
 | KB-21 | 🟡 | web | `/terms` broke the production build (date read during prerender) | Fixed 2026-12-02 | No |
+| KB-22 | 🟠 | web | Live order emails failed (placeholder SMTP_USER on Vercel; mailer tried to log in with it); order page prerender error | Fixed 2026-12-03 | No |
+| KB-23 | 🟡 | web | No automated checkout test; checkout verified by hand (4 live test orders) | Open: Phase 6 | No |
+| KB-24 | 🟡 | tax | Stripe Tax shows $0: Utah not registered in Stripe (test mode) | Open: owner, optional | No |
 
 ---
 
@@ -149,3 +152,16 @@ Things we know are wrong or unverified and have chosen to work around for now so
 ### KB-21 · `/terms` failed the production build (fixed)
 - **Found:** 2026-12-02, first Vercel deploy. The page read the current date while Next.js prerendered it, which Next 16 refuses with cache components.
 - **Fix:** the page calls `connection()` so it renders per request. **Lesson:** run `npm run build` before every deploy (now in §5 of the manual).
+
+### KB-22 · Live order emails failed (fixed)
+- **Found:** 2026-12-03, owner test orders UPD-1002/1003 (orders paid fine; no emails).
+- **Cause:** `SMTP_USER` and `EMAIL_FROM` on Vercel were still `replace-me`. The mailer only treated a placeholder *password* as "not configured", so it tried to log in to Gmail as "replace-me" (535 bad credentials). The order page also logged a "Date.now() while prerendering" error.
+- **Fix:** values synced from the working local file; the mailer uses the same `emailConfigured()` check as the order page; the order page calls `connection()`. UPD-1004 sent both emails.
+
+### KB-23 · Checkout has no automated test
+- **Detail:** `npm run e2e` covers upload → quote but stops before payment, because completing Stripe's hosted checkout needs a browser. Checkout, webhook, emails and idempotency were verified by hand with 4 live test orders and a webhook resend.
+- **Plan:** in Phase 6, add a test that creates a Checkout Session and completes it with Stripe's test helpers, plus a signed fake webhook, so payment handling is checked on every run.
+
+### KB-24 · Sales tax shows $0
+- **Detail:** Stripe Tax is on and runs at the pickup address, but collects nothing until a Utah registration is added (Stripe → Tax → Registrations, test mode). A Utah sales tax license is needed before live sales (PLAN.md §6).
+

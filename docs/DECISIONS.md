@@ -30,3 +30,6 @@ Decisions the owner has made. Newest at the bottom. Don't re-ask these; propose 
 | 24 | 2026-12-02 | **Order minimum lowered to $5.00** (`order_minimum_cents` = 500, config version 2). | Owner: so settings visibly change the price and the pricing tools can be verified (KB-16). With the $5 handling fee the minimum now rarely applies. |
 | 25 | 2026-12-02 | **Test pickup address** 100 Test Street, Salt Lake City, UT 84103 in `locations.address` (marked TEST). | Owner: "use a generic Utah 84103 address for testing." Replace before live sales. |
 | 26 | 2026-12-02 | **Deploy the website to Vercel (Hobby)** for the POC. | Owner OK. Hobby is non-commercial: move to Pro before real sales (DECISIONS #1). |
+| 27 | 2026-12-03 | **Order emails use a signed private link** to the order page (no login) instead of a Supabase magic link (changes #15). | Supabase's built-in email is limited to ~2 messages/hour; Gmail SMTP + signed links work the same for the customer. Owner tested it (UPD-1004). |
+| 28 | 2026-12-03 | **Order emails go to the customer and to `ADMIN_EMAIL`** (owner's Gmail, set in env vars only). | Owner: "For ADMIN_EMAIL use …" (kept out of the repo per CLAUDE.md). |
+
