@@ -37,4 +37,5 @@ Decisions the owner has made. Newest at the bottom. Don't re-ask these; propose 
 | 31 | 2026-12-03 | **Economy quotes use the cheapest offered material** (lowest cost per gram that's in stock, verified, not retired). | Owner: "default for economy would be lowest cost". |
 | 32 | 2026-12-03 | **Pricier filaments cost more through cost per gram × markup**; no per-material surcharge. | Owner: "More expensive filaments should cost more to print. With a margin in place as well." The global markup applies to each material's own cost. |
 | 33 | 2026-12-03 | **Quotes are sliced for a configured build plate** (`printer.bed_type`, default Textured PEI). | Needed for PETG/ABS (KB-27); the owner to confirm the actual plate. |
+| 34 | 2026-12-03 | **Phase 7 parked until the X2D arrives** and the owner is comfortable printing with it. Then: calibrate grams/time/power against real prints, prove the sliced 3MF prints (KB-3), revisit pricing (KB-16, KB-2) and Phase 7. | Owner: "Lets park phase 7 until printer arrives and we get used to printing with it." Email-driven inventory updates to be planned in a separate session. |
 
