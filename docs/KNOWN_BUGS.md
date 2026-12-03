@@ -36,6 +36,8 @@ Things we know are wrong or unverified and have chosen to work around for now so
 | KB-24 | 🟡 | tax | Stripe Tax shows $0: Utah not registered in Stripe (test mode) | Open: owner, optional | No |
 | KB-25 | 🟡 | admin | Admin sign-in depends on Gmail sending the link | Accepted | No |
 | KB-26 | 🟡 | web | Customer order page doesn't show the pickup address (it's in the "ready" email) | Open: polish | No |
+| KB-27 | 🟠 | worker | Slices used Bambu's default Cool Plate, which refuses PETG/ABS (exit −61) | Fixed 2026-12-03: `printer.bed_type` setting | Yes, owner (confirm your plate) |
+| KB-28 | 🟡 | database | New tables are granted to anon/authenticated by Supabase default | Handled per table; checklist item | No |
 
 ---
 
@@ -173,4 +175,13 @@ Things we know are wrong or unverified and have chosen to work around for now so
 
 ### KB-26 · Pickup address only in the email
 - **Detail:** when an order is ready, the customer gets the address by email; the order page only says "Ready for pickup". Small polish item.
+
+### KB-27 · Build plate wasn't specified (fixed; owner to confirm the plate)
+- **Found:** 2026-12-03, verifying the first PETG material: "Filaments are not compatible with the plate type" (exit −61).
+- **Cause:** the Bambu CLI defaults to the **Cool Plate**, where Bambu's PETG and ABS profiles have bed temperature 0 (not allowed). PLA works on every plate, which is why it never showed up.
+- **Fix:** config `printer.bed_type` (default **Textured PEI Plate**) is passed as `--curr-bed-type` on every slice, test slice and copies-per-plate run, and is recorded in `settings_used`. Admin → Prices & settings has a dropdown limited to the five names tested with the CLI (Textured PEI, High Temp, Engineering, Cool, Supertack); other names crash the slicer. PLA grams and time are identical across plates, so earlier quotes are unaffected.
+- **Owner:** set it to the plate you actually print on.
+
+### KB-28 · New tables get default grants
+- **Detail:** Supabase grants every new `public` table to `anon` and `authenticated`. RLS still blocks rows without a policy, but the Phase 2 "grant only what's needed" layer has to be repeated per table. Every migration that creates a table must `revoke all … from anon, authenticated` and grant back only what's used (done for `filament_profiles_available`; the database tests check it).
 

@@ -25,6 +25,8 @@ class Repo(Protocol):
     def config_rows(self) -> dict: ...
     def materials_in_stock(self) -> list[dict]: ...
     def material(self, material_id: str) -> dict: ...
+    def update_material(self, material_id: str, fields: dict) -> None: ...
+    def replace_filament_profiles(self, printer_model: str, rows: list[dict]) -> int: ...
     def slicer_profiles(self, printer_model: str) -> list[dict]: ...
     def latest_filter_result(self, upload_id: str) -> dict | None: ...
     def insert_filter_result(self, row: dict, findings: list[dict]) -> str: ...
@@ -119,13 +121,30 @@ class SupabaseRepo:
         return {r["key"]: r["value"] for r in self._select("config", {"is_current": "eq.true", "select": "key,value"})}
 
     def materials_in_stock(self) -> list[dict]:
-        return self._select("materials", {"in_stock": "eq.true", "order": "display_order"})
+        """Offered materials, cheapest first (the Economy quote uses the first one)."""
+        return self._select("materials", {"in_stock": "eq.true", "retired": "eq.false", "verified_at": "not.is.null",
+                                          "order": "cost_per_g_cents.asc,display_order.asc"})
 
     def material(self, material_id: str) -> dict:
         row = self._one("materials", {"id": f"eq.{material_id}"})
         if row is None:
             raise LookupError(f"material {material_id} not found")
         return row
+
+    def update_material(self, material_id: str, fields: dict) -> None:
+        self._update("materials", {"id": material_id}, fields)
+
+    def replace_filament_profiles(self, printer_model: str, rows: list[dict]) -> int:
+        """Publish the filament profiles this worker can slice with (upsert, then drop vanished ones)."""
+        if rows:
+            self._req("POST", "/rest/v1/filament_profiles_available", params={"on_conflict": "printer_model,slicer,name"},
+                      json=rows, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+        keep = {r["name"] for r in rows}
+        have = self._select("filament_profiles_available", {"printer_model": f"eq.{printer_model}", "select": "id,name"})
+        for r in have:
+            if r["name"] not in keep:
+                self._req("DELETE", "/rest/v1/filament_profiles_available", params={"id": f"eq.{r['id']}"})
+        return len(rows)
 
     def slicer_profiles(self, printer_model: str) -> list[dict]:
         return self._select("slicer_profiles", {"printer_model": f"eq.{printer_model}", "active": "eq.true"})

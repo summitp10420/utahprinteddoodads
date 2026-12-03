@@ -26,7 +26,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   if (who.state === "loading") return <p className="text-slate-500">Loading…</p>;
   if (who.state === "other") return <AdminLogin />;
 
-  const nav = [["/admin", "Orders"], ["/admin/settings", "Prices & settings"], ["/admin/worker", "Worker"]];
+  const nav = [["/admin", "Orders"], ["/admin/materials", "Materials"], ["/admin/settings", "Prices & settings"], ["/admin/worker", "Worker"]];
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-4 border-b border-slate-200 pb-3 text-sm">

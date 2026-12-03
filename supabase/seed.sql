@@ -29,10 +29,10 @@ on conflict do nothing;
 -- Materials (DECISIONS #19). cost_per_g_cents 2.0 = $0.020/g (PLAN.md §4 estimate: owner to confirm).
 -- Density from the Bambu filament profile.
 insert into materials (type, brand_line, color_name, color_hex, density_g_cm3, cost_per_g_cents, in_stock,
-                       ams_compatible, filament_profile_id, display_order)
+                       ams_compatible, filament_profile_id, display_order, verified_at)
 select 'PLA', 'Bambu PLA Basic', c.name, c.hex, 1.26, 2.0, true, true,
        (select id from slicer_profiles where kind = 'filament' and name = 'Bambu PLA Basic @BBL X2D 0.4 nozzle'),
-       c.ord
+       c.ord, now()  -- proven in Phase 0-5 slicing; new materials are verified by a worker test slice
 from (values ('Black', '#000000', 1), ('White', '#FFFFFF', 2)) as c(name, hex, ord)
 on conflict (brand_line, color_name) do nothing;
 
@@ -53,6 +53,7 @@ from (values
   ('order_minimum_cents',           '1000',    true),
   ('quote_ttl_days',                '7',       true),
   ('worker.offline_after_s',        '60',      false),
+  ('printer.bed_type',              '"Textured PEI Plate"', false),  -- the plate jobs are sliced for (PETG/ABS refuse Cool Plate)
   ('filter.allowed_types',          '["stl", "3mf", "obj"]', true),
   ('filter.max_file_mb',            '100',     true),
   ('filter.max_triangles',          '2000000', true),

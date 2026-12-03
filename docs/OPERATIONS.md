@@ -46,9 +46,9 @@ Secrets live only in `worker\.env` (and `web\.env.local` from Phase 4). Both are
 ### Tests
 | What | Command | Expect |
 |---|---|---|
-| All Python tests (filter, worker with real slices, spike) | `cd $repo; .venv\Scripts\python.exe -m pytest worker\tests spike\tests -q` | `97 passed` (~60 s) |
+| All Python tests (filter, worker with real slices, spike) | `cd $repo; .venv\Scripts\python.exe -m pytest worker\tests spike\tests -q` | `104 passed` (~60 s) |
 | Live end-to-end test (throwaway user + upload, cleans up) | `cd $repo; .venv\Scripts\python.exe worker\tests\e2e_supabase.py --external` | `E2E OK` |
-| Database / security tests (offline) | `cd "$repo\supabase"; npm test` | `pass 24` |
+| Database / security tests (offline) | `cd "$repo\supabase"; npm test` | `pass 27` |
 
 `--external` lets the running background worker do the job. Without it the test runs its own worker, so stop the task first if you want a clean comparison.
 
@@ -203,9 +203,16 @@ Needs **anonymous sign-ins enabled** in Supabase (on since 2026-12-02). If it's 
 
 Every step is recorded in the order's history with your name, and notes are kept with the order. The order page also links the payment in Stripe.
 
+**Materials** (admin → Materials):
+- The list customers choose from. Each row shows status (**In stock**, **Out of stock**, **Verifying…**, **Failed test slice** with Bambu's reason) and cost per gram. The **Economy** badge marks the cheapest offered material, which is what quotes start with.
+- **Add a material or color:** pick the Bambu filament profile (the dropdown lists the ones your X2D supports, as reported by the desktop worker), name the color, pick a swatch, and enter your cost per gram ($ per kg ÷ 10; Bambu's list price is suggested). Flags (abrasive, needs drying, works in AMS) are pre-filled from the type. The worker then **test-slices a 20 mm cube** with that profile on your build plate. The material appears to customers only if that works (usually under a minute).
+- **Out of stock** hides it temporarily. **Retire** hides it for good but keeps it for past orders (materials are never deleted). Restore from "Show retired materials".
+- **Failed test slice** usually means the filament isn't allowed on the build plate set in Prices & settings (e.g. PETG/ABS on the Cool Plate). Change the plate or don't offer that filament, then **Retry test**.
+- Pricier filament automatically costs more: material price = grams × its cost per gram × (1 + waste) × markup.
+
 **Prices & settings** (admin → Prices & settings):
 - Edit markup, handling fee, order minimum, machine-rate inputs, quote validity, upload limits and file-check thresholds. Each save is a **new version**: existing quotes keep their prices. Values have sanity ranges (e.g. markup 1–5) to catch typos. The **price preview** shows sample parts with the values in the boxes *before* you save.
-- **Materials:** in stock / out of stock (out-of-stock disappears from the quote form) and cost per gram. New colors or materials need a Bambu filament profile: ask Claude.
+- **Build plate:** the plate quotes are sliced for (default Textured PEI). Set it to the plate you actually print on: Bambu refuses some filaments on some plates.
 - **Pickup address:** used for sales tax and the pickup email. It's still the **test address**: put the real one in before live sales.
 
 **Worker** (admin → Worker): whether the desktop worker is online, task counts, **failed tasks with a Retry button**, and uploads stuck for 10+ minutes.
@@ -224,7 +231,7 @@ Look for `email "…" failed`. "Username and Password not accepted" means `SMTP_
 ```powershell
 cd "$repo\web"; npm run e2e:orders
 ```
-Expect `ORDERS E2E OK` (37 checks, ~2 min). It makes two test orders with throwaway `@example.com` customers (never emailed), pays through a signed webhook backed by a real test-mode charge, runs every admin step including a real test refund, then deletes its data. Stripe test objects stay in the sandbox.
+Expect `ORDERS E2E OK` (50 checks, ~3 min). It makes two test orders with throwaway `@example.com` customers (never emailed), pays through a signed webhook backed by a real test-mode charge, runs every admin step including a real test refund, then deletes its data. Stripe test objects stay in the sandbox.
 
 ---
 

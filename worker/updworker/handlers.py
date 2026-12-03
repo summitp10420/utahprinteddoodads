@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 import trimesh
@@ -25,6 +26,14 @@ from .repo import Repo
 log = logging.getLogger(__name__)
 
 PRINTER_MODEL = "X2D"
+DEFAULT_BED = "Textured PEI Plate"
+
+
+def bed_type(repo: Repo) -> str:
+    """The build plate jobs are sliced for (config printer.bed_type). Bambu checks each filament
+    against it: e.g. PETG/ABS can't be sliced for the Cool Plate."""
+    v = repo.config_rows().get("printer.bed_type")
+    return str(v) if v else DEFAULT_BED
 UNIT_CODES = {fc.UNITS_SUSPECT_INCHES: "inch", fc.UNITS_SUSPECT_MICROMETERS: "um"}
 
 
@@ -145,12 +154,15 @@ def handle_slice(ctx: Context, task: dict) -> None:
     fr = repo.latest_filter_result(upload["id"])
     orient = spec["orientation"] == "auto" or bool(fr and (fr.get("metrics") or {}).get("fit") == "rotated")
     scale = float(upload.get("scale_applied") or 1)
-    key = specs.slice_key(upload["id"], scale, machine["name"], process["name"], filament["name"], overrides, orient)
+    bed = bed_type(repo)
+    key = specs.slice_key(upload["id"], scale, machine["name"], process["name"], filament["name"],
+                          {**overrides, "_bed": bed}, orient)
     settings = {
         "slicer": "bambu_studio", "machine": machine["name"], "process": process["name"],
         "filament": filament["name"], "material": f"{material['brand_line']} {material['color_name']}",
         "layer_preset": spec["layer_preset"], "infill_pct": spec["infill_pct"], "walls": spec["wall_count"],
         "supports": spec["supports"], "orientation": "auto" if orient else "as_uploaded", "scale": scale,
+        "bed_type": bed,
         "overrides": overrides, "slice_key": key,
     }
     base = {"upload_id": upload["id"], "spec_selection_id": spec["id"], "printer_model": PRINTER_MODEL,
@@ -173,7 +185,7 @@ def handle_slice(ctx: Context, task: dict) -> None:
     repo.update_upload(upload["id"], {"status": "slicing"})
     model = model_for_slicing(ctx, upload, fetch_upload(ctx, upload))
     job = SliceJob(model=model, machine=machine["name"], process=process["name"], filament=filament["name"],
-                   process_overrides=overrides, orient=orient)
+                   process_overrides=overrides, orient=orient, bed_type=bed)
     try:
         out = ctx.slicer.slice(job)
     except SliceError as e:
@@ -221,6 +233,60 @@ def _save_slice(repo: Repo, existing: dict | None, base: dict, fields: dict) -> 
     return repo.insert_slice_result({**base, **fields})
 
 
+# ------------------------------------------------------------------ verify a new material
+
+def test_cube(ctx: Context) -> Path:
+    """A 20 mm cube used for material test slices (generated once)."""
+    path = ctx.work_dir / "models" / "verify_cube_20mm.stl"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        cube = trimesh.creation.box(extents=(20, 20, 20))
+        cube.apply_translation((0, 0, 10))
+        cube.export(path)
+    return path
+
+
+def handle_verify_material(ctx: Context, task: dict) -> None:
+    """Test-slice a cube with the material's filament profile. Customers only see the material
+    once this succeeds (materials.verified_at)."""
+    repo = ctx.repo
+    if not task.get("material_id"):
+        raise Permanent("verify_material task without material_id")
+    material = repo.material(task["material_id"])
+    rows = repo.slicer_profiles(PRINTER_MODEL)
+    machine = next((r for r in rows if r["kind"] == "machine"), None)
+    process = next((r for r in rows if r["kind"] == "process" and r.get("preset_key") == "economy"), None)
+    filament = next((r for r in rows if r["id"] == material.get("filament_profile_id")), None)
+    if not (machine and process and filament):
+        repo.update_material(material["id"], {"verified_at": None, "verify_error": "no matching slicer profile rows"})
+        return
+    job = SliceJob(model=test_cube(ctx), machine=machine["name"], process=process["name"], filament=filament["name"],
+                   process_overrides=specs.process_overrides({"infill_pct": 15, "wall_count": 2, "supports": "auto"},
+                                                             process.get("overrides")),
+                   bed_type=bed_type(repo))
+    try:
+        out = ctx.slicer.slice(job)
+    except (SliceError, KeyError) as e:
+        # KeyError: the profile name isn't installed in this Bambu Studio.
+        repo.update_material(material["id"], {"verified_at": None, "verify_error": str(e)[:500]})
+        log.warning("material %s failed verification: %s", material["id"], e)
+        return
+    repo.update_material(material["id"], {"verified_at": datetime.now(timezone.utc).isoformat(), "verify_error": None})
+    log.info("material %s verified (%s: %.2f g cube)", material["id"], filament["name"], out.grams_total)
+
+
+def publish_filament_profiles(repo: Repo, slicer: BambuSlicer, slicer_version: str | None) -> int:
+    """Tell the website which filament profiles this worker can slice with (admin dropdown)."""
+    from .bambu import filament_catalog
+    rows = repo.slicer_profiles(PRINTER_MODEL)
+    machine = next((r for r in rows if r["kind"] == "machine"), None)
+    if not machine:
+        return 0
+    cat = filament_catalog(slicer.idx, machine["name"])
+    return repo.replace_filament_profiles(PRINTER_MODEL, [
+        {"printer_model": PRINTER_MODEL, "slicer": "bambu_studio", "slicer_version": slicer_version, **c} for c in cat])
+
+
 # ------------------------------------------------------------------ max per plate
 
 def handle_max_per_plate(ctx: Context, task: dict) -> None:
@@ -237,10 +303,11 @@ def handle_max_per_plate(ctx: Context, task: dict) -> None:
     s = sl.get("settings_used") or {}
     job = SliceJob(model=model_for_slicing(ctx, upload, fetch_upload(ctx, upload)), machine=machine["name"],
                    process=process["name"], filament=filament["name"], process_overrides=s.get("overrides") or {},
-                   orient=s.get("orientation") == "auto")
+                   orient=s.get("orientation") == "auto", bed_type=s.get("bed_type") or bed_type(repo))
     bed = tuple((repo.config_rows().get("filter.build_volume_mm") or [256, 256])[:2])
     n = ctx.slicer.max_per_plate(job, footprint_area(sl.get("bbox_mm")), bed)
     repo.update_slice_result(sl["id"], {"max_per_plate": n})
 
 
-HANDLERS = {"filter": handle_filter, "slice": handle_slice, "max_per_plate": handle_max_per_plate}
+HANDLERS = {"filter": handle_filter, "slice": handle_slice, "max_per_plate": handle_max_per_plate,
+            "verify_material": handle_verify_material}

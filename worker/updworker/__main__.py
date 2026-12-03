@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from .bambu import BambuSlicer
-from .handlers import Context
+from .handlers import Context, publish_filament_profiles
 from .loop import Runner
 from .repo import RepoError, SupabaseRepo
 from .settings import VERSION, Settings
@@ -95,7 +95,13 @@ def main() -> int:
         return 1
     repo = SupabaseRepo(s.supabase_url, s.service_role_key)
     slicer = BambuSlicer(s.bambu_exe, s.bambu_profiles, s.work_dir, s.slice_timeout_s, s.keep_runs)
-    Runner(s, repo, Context(repo=repo, slicer=slicer, work_dir=s.work_dir), exe_version(s.bambu_exe)).run(once=args.once)
+    version = exe_version(s.bambu_exe)
+    try:
+        n = publish_filament_profiles(repo, slicer, version)
+        logging.info("published %d filament profiles", n)
+    except Exception as e:  # noqa: BLE001 - the admin dropdown can wait; quoting can't
+        logging.warning("could not publish filament profiles: %s", e)
+    Runner(s, repo, Context(repo=repo, slicer=slicer, work_dir=s.work_dir), version).run(once=args.once)
     return 0
 
 

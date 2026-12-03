@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import AdminOrder from "@/components/admin/AdminOrder";
 
+export const instant = false;
+
 export default function AdminOrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   return (
     <Suspense fallback={<p className="text-slate-500">Loading…</p>}>

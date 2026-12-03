@@ -38,7 +38,8 @@ class MemoryRepo:
         fil = next(r for r in self.t["slicer_profiles"].values() if r["kind"] == "filament")
         for i, color in enumerate(("Black", "White"), 1):
             self._put("materials", {"type": "PLA", "brand_line": "Bambu PLA Basic", "color_name": color,
-                                    "in_stock": True, "filament_profile_id": fil["id"], "display_order": i})
+                                    "in_stock": True, "filament_profile_id": fil["id"], "display_order": i,
+                                    "cost_per_g_cents": 2.0, "retired": False, "verified_at": _now()})
         self.config = {"filter.build_volume_mm": [256, 256, 261], "filter.max_file_mb": 100}
 
     # ---------------------------------------------------------------- helpers for tests
@@ -94,7 +95,7 @@ class MemoryRepo:
         self.t["worker_heartbeats"][row["worker_id"]] = dict(row)
 
     def enqueue_task(self, kind: str, upload_id: str, spec_id: str | None = None, priority: int = 0) -> None:
-        if any(t["kind"] == kind and t["upload_id"] == upload_id and t.get("spec_selection_id") == spec_id
+        if any(t["kind"] == kind and t.get("upload_id") == upload_id and t.get("spec_selection_id") == spec_id
                and t["status"] in ("pending", "claimed") for t in self.t["worker_tasks"].values()):
             return
         self._put("worker_tasks", {"kind": kind, "upload_id": upload_id, "spec_selection_id": spec_id,
@@ -110,7 +111,26 @@ class MemoryRepo:
         return dict(self.config)
 
     def materials_in_stock(self) -> list[dict]:
-        return sorted((dict(m) for m in self.t["materials"].values() if m["in_stock"]), key=lambda m: m["display_order"])
+        offered = [dict(m) for m in self.t["materials"].values()
+                   if m["in_stock"] and not m.get("retired") and m.get("verified_at")]
+        return sorted(offered, key=lambda m: (float(m.get("cost_per_g_cents", 0)), m["display_order"]))
+
+    def update_material(self, material_id: str, fields: dict) -> None:
+        self.t["materials"][material_id].update(fields)
+
+    def replace_filament_profiles(self, printer_model: str, rows: list[dict]) -> int:
+        self.t.setdefault("filament_profiles_available", {})
+        self.t["filament_profiles_available"] = {r["name"]: dict(r) for r in rows}
+        return len(rows)
+
+    def add_material(self, profile_name: str, color: str, cost: float, **fields) -> dict:
+        prof = next((r for r in self.t["slicer_profiles"].values() if r["name"] == profile_name), None)
+        if prof is None:
+            prof = self._put("slicer_profiles", {"printer_model": "X2D", "kind": "filament", "name": profile_name,
+                                                 "preset_key": None, "overrides": {}, "active": True})
+        return self._put("materials", {"type": "X", "brand_line": profile_name.split(" @")[0], "color_name": color,
+                                       "in_stock": True, "filament_profile_id": prof["id"], "display_order": 9,
+                                       "cost_per_g_cents": cost, "retired": False, "verified_at": None, **fields})
 
     def material(self, material_id: str) -> dict:
         return dict(self.t["materials"][material_id])

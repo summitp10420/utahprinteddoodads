@@ -319,3 +319,11 @@ Where the migrations (`supabase/migrations/`) differ from the draft above, and w
 - Customer inserts into `spec_selections` must have `clean_supports = false` and `multi_color = false` (KB-1).
 - `finish_worker_task(task, worker, ok, error)` complements `claim_worker_task()`. Failed tasks retry until `max_attempts`.
 - Order numbers come from a sequence starting at `UPD-1001`.
+
+## 13. Materials catalog (migration `…033838_materials_catalog`, 2026-12-03, owner-approved)
+
+- `materials.retired` (hidden everywhere except history; materials are never deleted), `materials.verified_at` / `verify_error` (result of the worker's test slice). Customers see `in_stock and not retired and verified_at is not null`.
+- `filament_profiles_available`: Bambu filament profiles the worker can slice with on the X2D (name, type, vendor, density, list price, support flag), replaced by the worker at startup. Admin read only.
+- `task_kind` gains `verify_material`; `worker_tasks.upload_id` is nullable and `material_id` was added. A check requires `material_id` for verify tasks and `upload_id` for all others.
+- Config `printer.bed_type` (string) is the build plate used for slicing (KB-27).
+

@@ -112,6 +112,38 @@ describe('anonymous visitor (anon role)', () => {
   });
 });
 
+describe('materials catalog', () => {
+  test('customers see only in-stock, not retired, verified materials', async () => {
+    const mk = (name, extra) => db.query(
+      `insert into materials (type, brand_line, color_name, color_hex, density_g_cm3, cost_per_g_cents, in_stock, verified_at, retired)
+       values ('PLA', 'Cat Test', $1, '#123456', 1.24, 2, $2, $3, $4)`, [name, extra.in_stock, extra.verified_at, extra.retired]);
+    await mk('Visible', { in_stock: true, verified_at: new Date(), retired: false });
+    await mk('Unverified', { in_stock: true, verified_at: null, retired: false });
+    await mk('Retired', { in_stock: true, verified_at: new Date(), retired: true });
+    await mk('OutOfStock', { in_stock: false, verified_at: new Date(), retired: false });
+    const seen = await as(db, ANON, (q) => q(`select color_name from materials where brand_line = 'Cat Test'`));
+    assert.deepEqual(seen.map((r) => r.color_name), ['Visible']);
+    const adminSees = await as(db, admin(ids.admin), (q) => q(`select count(*)::int n from materials where brand_line = 'Cat Test'`));
+    assert.equal(adminSees[0].n, 4);
+    await db.query(`delete from materials where brand_line = 'Cat Test'`);
+  });
+
+  test('filament profile list is admin-only', async () => {
+    await db.query(`insert into filament_profiles_available (printer_model, name, filament_type) values ('X2D', 'Test PETG @BBL X2D', 'PETG')`);
+    assert.equal((await as(db, admin(ids.admin), (q) => q(`select count(*)::int n from filament_profiles_available`)))[0].n, 1);
+    assert.equal((await as(db, user(ids.a.uid), (q) => q(`select count(*)::int n from filament_profiles_available`)))[0].n, 0);
+    await rejects(as(db, ANON, (q) => q(`select * from filament_profiles_available`)));
+  });
+
+  test('verify tasks need a material; other tasks need an upload', async () => {
+    const m = await one(`select id from materials limit 1`);
+    await db.query(`insert into worker_tasks (kind, material_id) values ('verify_material', $1)`, [m.id]);
+    await rejects(db.query(`insert into worker_tasks (kind) values ('verify_material')`));
+    await rejects(db.query(`insert into worker_tasks (kind, material_id) values ('slice', $1)`, [m.id]));
+    await db.query(`delete from worker_tasks where material_id = $1`, [m.id]);
+  });
+});
+
 describe('customer isolation', () => {
   const A = () => user(ids.a.uid);
 

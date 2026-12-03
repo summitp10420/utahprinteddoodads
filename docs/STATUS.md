@@ -110,5 +110,13 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 
 **Open:** KB-25 (sign-in depends on Gmail), KB-26 (pickup address only in the email), KB-24 (Utah tax registration), KB-16 (pricing), and the slicer items KB-1/2/13.
 
+## Added after Phase 6 — Materials catalog ✅ (2026-12-03)
+
+**Built:** admin **Materials** page (add from the worker-reported Bambu profiles with a test slice before customers see it; in/out of stock; retire/restore; cost per gram with Bambu's list price as a hint; flags pre-filled by type; Economy badge). Economy quotes use the cheapest offered material. A build plate setting fixes PETG/ABS slicing (KB-27). Database additions approved by the owner (SCHEMA.md §13).
+
+**Tested:** database 27/27 (new: customer visibility rules, admin-only profile list, verify-task constraint); Python 104 (new: verify success/failure with real Bambu, cheapest Economy, profile publishing, a guard that both repos implement every method, live request shapes); `npm run e2e:orders` 50/50 against the live stack, including a PETG color verified by the background worker, hidden by out of stock and by retire, duplicate and unknown profiles refused, customers refused; materials page checked in the browser.
+
+**Owner to-do:** set **Prices & settings → Build plate** to the plate you actually print on.
+
 ## Next
 The POC build plan (PLAN.md phases 0–6) is complete. Phase 7 items are deferred: shipping, a second printer, multi-color, live payments, paid tiers, instant estimates, printer control. Before any real sales: real pickup address, Utah sales tax license + Stripe Tax registration, terms reviewed, real prices (KB-16), Vercel Pro and Supabase Pro (DECISIONS #1), live Stripe keys (code change: lift the test-key guard).

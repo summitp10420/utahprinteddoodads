@@ -270,3 +270,53 @@ def test_unknown_task_kind_is_permanent(env):
     repo.tasks()[0]["kind"] = "teleport"
     run_queue(runner)
     assert repo.tasks()[0]["status"] == "failed"
+
+
+# ------------------------------------------------------------------ materials catalog (verify + cheapest Economy)
+
+def _verify_task(repo, material_id):
+    return repo._put("worker_tasks", {"kind": "verify_material", "upload_id": None, "spec_selection_id": None,
+                                      "material_id": material_id, "priority": 0, "status": "pending",
+                                      "attempts": 0, "max_attempts": 3})
+
+
+@needs_bambu
+def test_verify_material_success_and_failure(env):
+    repo, ctx, runner = env
+    good = repo.add_material("Bambu PETG HF @BBL X2D 0.4 nozzle", "Blue", 2.5)
+    bad = repo.add_material("No Such Filament @BBL X2D 0.4 nozzle", "Ghost", 1.0)
+    _verify_task(repo, good["id"])
+    _verify_task(repo, bad["id"])
+    run_queue(runner)
+    g, b = repo.material(good["id"]), repo.material(bad["id"])
+    assert g["verified_at"] and g["verify_error"] is None
+    assert b["verified_at"] is None and "No Such Filament" in b["verify_error"]
+    assert all(t["status"] == "done" for t in repo.tasks(kind="verify_material"))
+
+
+def test_unverified_or_retired_materials_are_not_offered(env):
+    repo, ctx, runner = env
+    repo.add_material("Bambu PLA Matte @BBL X2D 0.4 nozzle", "Cheap but unverified", 0.5)
+    cheap = repo.add_material("Bambu PLA Matte @BBL X2D 0.4 nozzle", "Cheap but retired", 0.4,
+                              verified_at="2026-12-03T00:00:00Z", retired=True)
+    names = [m["color_name"] for m in repo.materials_in_stock()]
+    assert "Cheap but unverified" not in names and cheap["color_name"] not in names
+
+
+def test_economy_uses_cheapest_offered_material(env):
+    repo, ctx, runner = env
+    cheapest = repo.add_material("Bambu PLA Matte @BBL X2D 0.4 nozzle", "Budget Gray", 1.5,
+                                 verified_at="2026-12-03T00:00:00Z")
+    up = repo.add_upload(CORPUS / "good_cube_20mm.stl")
+    repo.enqueue_task("filter", up["id"])
+    run_queue(runner, limit=1)
+    spec = next(iter(repo.t["spec_selections"].values()))
+    assert spec["material_id"] == cheapest["id"]
+
+
+def test_publish_filament_profiles(env):
+    from updworker.handlers import publish_filament_profiles
+    repo, ctx, runner = env
+    n = publish_filament_profiles(repo, ctx.slicer, "2.9.2.62")
+    names = set(repo.t["filament_profiles_available"])
+    assert n >= 50 and "Bambu PLA Basic @BBL X2D 0.4 nozzle" in names

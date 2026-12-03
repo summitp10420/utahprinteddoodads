@@ -17,8 +17,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/uploads/[id]/sp
     if (!spec) throw new HttpError(400, err);
 
     const db = adminClient();
-    const { data: material } = await db.from("materials").select("id, in_stock").eq("id", spec.material_id).maybeSingle();
-    if (!material?.in_stock) throw new HttpError(400, "That material isn't available right now.");
+    const { data: material } = await db.from("materials").select("id, in_stock, retired, verified_at").eq("id", spec.material_id).maybeSingle();
+    if (!material?.in_stock || material.retired || !material.verified_at) throw new HttpError(400, "That material isn't available right now.");
 
     const hash = specHash(spec);
     let { data: row } = await db.from("spec_selections").select("id").eq("upload_id", id).eq("spec_hash", hash).maybeSingle();

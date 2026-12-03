@@ -18,3 +18,13 @@ export const EDITABLE: Record<string, { min: number; max: number; int?: boolean;
   "filter.min_base_contact_mm2": { min: 0, max: 10_000, label: "Small base warning below (mm²)" },
 };
 
+
+// Settings chosen from a fixed list. Plate names were tested against the Bambu Studio 2.9.2.62 CLI
+// (--curr-bed-type); any other name crashes the slicer. Filaments must allow the plate (Bambu
+// refuses e.g. PETG/ABS on the Cool Plate).
+export const CHOICES: Record<string, { label: string; options: string[] }> = {
+  "printer.bed_type": {
+    label: "Build plate the X2D prints on",
+    options: ["Textured PEI Plate", "High Temp Plate", "Engineering Plate", "Cool Plate", "Supertack Plate"],
+  },
+};

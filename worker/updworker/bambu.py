@@ -74,8 +74,35 @@ class ProfileIndex:
             merged.update(self.flatten(kind, inc, _seen + (name,)))
         merged.update({k: v for k, v in own.items() if k not in CHAIN_KEYS})
         merged["name"] = name
+        # Selectable or not is a property of the file itself, not inherited (bases say "false").
+        merged["instantiation"] = own.get("instantiation", "true")
         self._flat[key] = merged
         return dict(merged)
+
+
+def filament_catalog(idx: ProfileIndex, machine: str) -> list[dict]:
+    """User-selectable filament profiles compatible with `machine` (what the admin can offer)."""
+    out = []
+    for name in sorted(idx.paths.get("filament", {})):
+        try:
+            flat = idx.flatten("filament", name)
+        except (KeyError, ValueError):
+            continue
+        if str(flat.get("instantiation", "true")).lower() == "false":
+            continue
+        if machine not in _as_list(flat.get("compatible_printers")):
+            continue
+        first = lambda k: (_as_list(flat.get(k)) or [None])[0]  # noqa: E731
+        ftype = first("filament_type")
+        def num(v):
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return None
+        out.append({"name": name, "filament_type": ftype, "vendor": first("filament_vendor"),
+                    "density_g_cm3": num(first("filament_density")), "cost_per_kg": num(first("filament_cost")),
+                    "is_support": str(first("filament_is_support") or "0") == "1" or "support" in name.lower()})
+    return out
 
 
 def write_profile(idx: ProfileIndex, kind: str, name: str, overrides: dict, cache_dir: Path) -> Path:
@@ -189,6 +216,7 @@ class SliceJob:
     filament: str
     process_overrides: dict = field(default_factory=dict)
     orient: bool = False
+    bed_type: str | None = None  # e.g. "Textured PEI Plate"; the CLI defaults to Cool Plate, which refuses PETG/ABS
 
 
 @dataclass
@@ -263,6 +291,8 @@ class BambuSlicer:
                "--outputdir", str(run_dir), "--export-3mf", "result.3mf"]
         if job.orient:
             cmd += ["--orient", "1", "--arrange", "1"]
+        if job.bed_type:
+            cmd += ["--curr-bed-type", job.bed_type]
         cmd.append(str(job.model))
         rc, result, elapsed = self._exec(cmd, run_dir)
         err = (result or {}).get("error_string")
@@ -309,6 +339,8 @@ class BambuSlicer:
                    "--outputdir", str(run_dir), "--export-3mf", "arranged.3mf"]
             if job.orient:
                 cmd += ["--orient", "1"]
+            if job.bed_type:
+                cmd += ["--curr-bed-type", job.bed_type]
             cmd.append(str(job.model))
             rc, _, _ = self._exec(cmd, run_dir)
             out = run_dir / "arranged.3mf"

@@ -127,3 +127,35 @@ def test_upload_upserts(tmp_path):
         assert req.url.path == "/storage/v1/object/sliced/u1/s1.3mf" and req.content == b"PK.."
         return httpx.Response(200, json={"Key": "sliced/u1/s1.3mf"})
     make(h).upload_file("sliced", "u1/s1.3mf", src, "application/octet-stream")
+
+
+def test_both_repos_implement_every_repo_method():
+    """Guards against a method landing only in the Protocol or only in one implementation."""
+    from memory_repo import MemoryRepo
+    from updworker.repo import Repo
+    wanted = [n for n in vars(Repo) if not n.startswith("_") and callable(vars(Repo)[n])]
+    for cls in (SupabaseRepo, MemoryRepo):
+        missing = [n for n in wanted if not callable(getattr(cls, n, None))]
+        assert not missing, f"{cls.__name__} lacks {missing}"
+
+
+def test_materials_in_stock_query_filters_and_sorts_cheapest_first():
+    def h(req):
+        p = req.url.params
+        assert p["in_stock"] == "eq.true" and p["retired"] == "eq.false" and p["verified_at"] == "not.is.null"
+        assert p["order"] == "cost_per_g_cents.asc,display_order.asc"
+        return httpx.Response(200, json=[])
+    make(h).materials_in_stock()
+
+
+def test_replace_filament_profiles_upserts_then_drops_stale():
+    calls = []
+
+    def h(req):
+        calls.append((req.method, req.url.params.get("on_conflict") or req.url.params.get("id")))
+        if req.method == "GET":
+            return httpx.Response(200, json=[{"id": "p1", "name": "Keep"}, {"id": "p2", "name": "Gone"}])
+        return httpx.Response(201)
+    n = make(h).replace_filament_profiles("X2D", [{"printer_model": "X2D", "name": "Keep"}])
+    assert n == 1
+    assert calls == [("POST", "printer_model,slicer,name"), ("GET", None), ("DELETE", "eq.p2")]

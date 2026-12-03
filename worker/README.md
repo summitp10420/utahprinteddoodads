@@ -83,6 +83,7 @@ Logs: `worker/work/logs/worker.log` (rotating). Slice runs (inputs, `result.json
 | `filter` | Downloads the upload, runs the intake filter with `filter.*` config and in-stock materials, stores `filter_results` + `filter_findings`, and updates the upload (status, bbox, volume, triangle count, units guess). PASS/WARN → creates the **Economy** spec (first in-stock material, `economy` preset, 15% infill, 2 walls, auto supports; auto-orient if the model only fits rotated) and queues a slice. Open units question → `awaiting_acceptance`, no slice until re-filtered. REJECT → `rejected`. |
 | `slice` | Maps the spec to profiles from `slicer_profiles` (process by `layer_preset`, filament from the material) plus overrides (infill, walls, supports). Reuses an existing slice when only quantity differs (`settings_used.slice_key`). Converts 3MF/OBJ or a rescaled upload to an STL working copy, slices, counts copies per plate, uploads the sliced 3MF to `sliced/{upload_id}/{slice_id}.3mf`, and writes `slice_results` with `settings_used` for the quote and receipt. |
 | `max_per_plate` | Recomputes copies per plate for a spec's slice (normally done during `slice`). |
+| `verify_material` | Test-slices a 20 mm cube with a new material's filament profile on the configured build plate; sets `materials.verified_at` or `verify_error`. |
 
 Upload status: `uploaded → filtering → rejected | awaiting_acceptance | ready_to_slice → slicing → sliced | slice_failed`.
 
@@ -96,3 +97,8 @@ Upload status: `uploaded → filtering → rejected | awaiting_acceptance | read
 ### Tests
 - `tests/test_worker.py`: handlers and loop against an in-memory repo (`tests/memory_repo.py`), slicing with the **real Bambu Studio CLI**. Skipped where it isn't installed.
 - `tests/test_repo_http.py`: Supabase request shapes, offline.
+
+### Materials and build plate
+- At startup the worker publishes the filament profiles it can use on the X2D (`filament_profiles_available`, 75 on Bambu Studio 2.9.2.62) for the admin "Add material" dropdown.
+- The Economy spec uses the **cheapest** offered material (`materials_in_stock()` sorts by cost per gram).
+- Every slice passes `--curr-bed-type` from config `printer.bed_type` (default Textured PEI Plate). The CLI's own default is the Cool Plate, which refuses PETG/ABS (KNOWN_BUGS KB-27). Only the five tested plate names are allowed by the admin page.

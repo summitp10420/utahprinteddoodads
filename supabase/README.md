@@ -8,6 +8,7 @@ Database schema (SCHEMA.md) as migrations, seed data, and tests.
 | `migrations/…064207_functions_and_triggers.sql` | identity helpers, auth-user → customer, config versioning, worker queue, order state machine, audit log |
 | `migrations/…064229_rls_grants_storage.sql` | RLS on every table, tightened grants, function grants, storage buckets and policies |
 | `migrations/…064454_advisor_fixes.sql` | fixes from Supabase's advisors: pinned search_path, `(select …)` policy wrappers, foreign-key indexes |
+| `migrations/…033838_materials_catalog.sql` | retired / verified materials, available filament profiles, `verify_material` tasks (2026-12-03) |
 | `seed.sql` | POC data: home shop, X2D, Phase 0 profile names, PLA Basic Black and White, PLAN §4 config, placeholder terms. Idempotent. |
 | `tests/` | migration + RLS tests on PGlite |
 | `config.jsonc` | Supabase CLI config (anonymous sign-ins on) |
@@ -26,7 +27,7 @@ The stand-in is close but not identical to Supabase (KNOWN_BUGS KB-12). Re-run t
 
 ## Cloud project
 
-**`utahprinteddoodads`**, ref `dbbpixuorkeilsnlrasx`, region us-west-1, Free plan, org McBrier Tools. Created 2026-12-02. All four migrations and the seed are applied. Migration file names match the versions recorded in the project, so the CLI sees them as applied.
+**`utahprinteddoodads`**, ref `dbbpixuorkeilsnlrasx`, region us-west-1, Free plan, org McBrier Tools. Created 2026-12-02. All migrations and the seed are applied. Migration file names match the versions recorded in the project, so the CLI sees them as applied.
 
 New migrations: add a file here, run `npm test`, then either apply it with the Supabase connector or `npx supabase login` → `npx supabase link --project-ref dbbpixuorkeilsnlrasx` → `npx supabase db push`.
 

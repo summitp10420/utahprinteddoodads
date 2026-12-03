@@ -199,6 +199,44 @@ async function main() {
   check("non-editable key refused", notAllowed.status === 400);
   const custCfg = await call(cust, "/api/admin/config", { key: "markup", value: 2 });
   check("customer can't change prices", custCfg.status === 403);
+
+  // ---------------------------------------------------------------- materials catalog
+  const anonMaterials = async () => (await createClient(URL_, PUB, { auth: { persistSession: false } })
+    .from("materials").select("id, color_name")).data ?? [];
+  const before = await anonMaterials();
+  const badProfile = await call(boss, "/api/admin/materials", { profile_name: "No Such Profile", color_name: "X", color_hex: "#112233", cost_per_g_cents: 2 });
+  check("unknown filament profile refused", badProfile.status === 400, badProfile.body.error);
+  const custAdd = await call(cust, "/api/admin/materials", { profile_name: "Bambu PETG HF @BBL X2D 0.4 nozzle", color_name: "X", color_hex: "#112233", cost_per_g_cents: 2 });
+  check("customer can't add materials", custAdd.status === 403);
+  const { data: hadProfile } = await admin.from("slicer_profiles").select("id").eq("kind", "filament").eq("name", "Bambu PETG HF @BBL X2D 0.4 nozzle");
+  created.slicerProfileExisted = (hadProfile ?? []).length > 0;
+  const addM = await call(boss, "/api/admin/materials", { profile_name: "Bambu PETG HF @BBL X2D 0.4 nozzle", color_name: "E2E Teal",
+                                                          color_hex: "#14b8a6", cost_per_g_cents: 3.2, needs_drying: false });
+  check("admin adds a PETG color", addM.status === 200, addM.body.error ?? "");
+  created.materialId = addM.body.id;
+  check("new material hidden until verified", !(await anonMaterials()).some((m) => m.id === addM.body.id));
+  const dup = await call(boss, "/api/admin/materials", { profile_name: "Bambu PETG HF @BBL X2D 0.4 nozzle", color_name: "E2E Teal",
+                                                         color_hex: "#14b8a6", cost_per_g_cents: 3.2 });
+  check("duplicate material refused", dup.status === 409);
+  let mat;
+  for (let i = 0; i < 90; i++) {
+    mat = (await admin.from("materials").select("verified_at, verify_error").eq("id", addM.body.id).single()).data;
+    if (mat.verified_at || mat.verify_error) break;
+    await sleep(2000);
+  }
+  check("worker test-sliced it on the build plate (PETG OK on Textured PEI)", !!mat.verified_at && !mat.verify_error, mat.verify_error ?? "");
+  check("verified material visible to customers", (await anonMaterials()).some((m) => m.id === addM.body.id));
+  await call(boss, `/api/admin/materials/${addM.body.id}`, { in_stock: false });
+  check("out of stock hides it", !(await anonMaterials()).some((m) => m.id === addM.body.id));
+  await call(boss, `/api/admin/materials/${addM.body.id}`, { in_stock: true, retired: true });
+  check("retired hides it", !(await anonMaterials()).some((m) => m.id === addM.body.id));
+  check("original materials untouched", JSON.stringify((await anonMaterials()).map((m) => m.id).sort()) === JSON.stringify(before.map((m) => m.id).sort()));
+  const { data: cheapest } = await admin.from("materials").select("id, cost_per_g_cents").eq("in_stock", true).eq("retired", false)
+    .not("verified_at", "is", null).order("cost_per_g_cents").limit(1).single();
+  check("Economy material is the cheapest offered (not the 3.2¢ PETG)", cheapest.id !== addM.body.id && Number(cheapest.cost_per_g_cents) <= 3.2);
+  const bedBad = await call(boss, "/api/admin/config", { key: "printer.bed_type", value: "Smooth PEI Plate" });
+  check("untested plate name refused", bedBad.status === 400);
+
   return { piIds: [piId, paid2.piId] };
 }
 
@@ -222,6 +260,12 @@ async function cleanup() {
   }
   if (created.paths.length) await admin.storage.from("uploads").remove(created.paths);
   await admin.from("stripe_events").delete().like("event_id", "evt_e2e_%");
+  if (created.materialId) {
+    const { data: m } = await admin.from("materials").select("filament_profile_id").eq("id", created.materialId).maybeSingle();
+    await admin.from("worker_tasks").delete().eq("material_id", created.materialId);
+    await admin.from("materials").delete().eq("id", created.materialId);
+    if (m && created.slicerProfileExisted === false) await admin.from("slicer_profiles").delete().eq("id", m.filament_profile_id);
+  }
   for (const uid of created.users) {
     await admin.from("customers").delete().eq("auth_user_id", uid);
     await admin.auth.admin.deleteUser(uid);
