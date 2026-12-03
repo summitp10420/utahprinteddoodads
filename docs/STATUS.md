@@ -121,6 +121,6 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 ## Next (parked until the printer arrives, DECISIONS #34)
 **When the X2D arrives:** print the worker's sliced 3MF for an order (KB-3); compare real grams and time with the slice and measure power draw (plug meter) to calibrate the price inputs; run real orders through the admin flow; then revisit pricing (KB-16 labor/setup, KB-2 per-plate start-up) and Phase 7 (shipping, second printer, multi-color, instant estimates, printer control).
 
-**Meanwhile (optional, no printer needed):** tune the file checks with real models (KB-8, OPERATIONS.md §4.6); email-driven inventory updates in a separate session (design: the agent only proposes changes; the owner approves them in an admin inbox; a narrow submit-only key).
+**Meanwhile (optional, no printer needed):** tune the file checks with real models (KB-8, OPERATIONS.md §4.6); email-driven inventory updates in a separate **Claude Duet** session: draft prompt in `docs/prompts/inventory-email-agent.md` (Bambu store emails → proposals the owner approves in an admin inbox; a narrow submit-only key).
 
 **Before real sales:** real pickup address, Utah sales tax license + Stripe Tax registration, reviewed terms, real prices, Vercel Pro + Supabase Pro, live Stripe keys (lift the test-key guard).
