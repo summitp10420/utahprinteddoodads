@@ -197,6 +197,7 @@ Needs **anonymous sign-ins enabled** in Supabase (on since 2026-12-02). If it's 
 | Worker crashes repeatedly | `worker\work\logs\worker.log` | Run `updworker check`, then `run` in a window to watch errors |
 | Site: "We couldn't start your session" | Supabase → Authentication → Sign In / Providers | Turn on **Allow anonymous sign-ins** |
 | Site stuck on "Recalculating…" for minutes | Worker log; is the worker running? | Start/restart the worker; the page picks up the result by itself |
+| Paid orders don't show "paid" until the customer returns to the site; Stripe → Webhooks shows **400** deliveries | Stripe → Developers → Webhooks → the `utahprinteddoodads.vercel.app` endpoint → failed event | `STRIPE_WEBHOOK_SECRET` doesn't match **this** endpoint's signing secret (another endpoint's secret, or a stray space). Re-copy it into Vercel, redeploy, then **Resend** the failed event (expect 200). Resending an already-paid order is safe |
 | Quote page says "Quote not found" | Opened in a different browser or a private window? | Quotes only open in the browser that created them (until Phase 5) |
 
 Known issues and workarounds: `docs/KNOWN_BUGS.md`. Project status: `docs/STATUS.md`.

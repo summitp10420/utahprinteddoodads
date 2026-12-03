@@ -97,7 +97,9 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 3. ~~Vercel login~~ **Done 2026-12-02:** deployed to **https://utahprinteddoodads.vercel.app**; root `.vercelignore` uploads only `web/`; env vars set as sensitive; GitHub auto-deploy on push to `main`; **web e2e 24/24 against production**. Stripe and SMTP env vars get added on Vercel once filled in locally.
 4. Optional: Stripe Tax → Registrations → Utah (test mode).
 
-**Then:** a real test-mode payment with card 4242 (local, then on Vercel), webhook delivery, emails received, and an e2e script for checkout.
+**Verified live (2026-12-03):** owner order **UPD-1001** on https://utahprinteddoodads.vercel.app: upload → warning accepted → terms → Stripe Checkout (test card) → **$10.37 paid**, Stripe Tax ran at 84103 ($0: no Utah registration yet) → order `in_review`, quote converted, history and audit written, flagged `warn_accepted`. The webhook first returned 400 (the Vercel signing secret didn't match the endpoint); the owner fixed it, and a Stripe **Resend → 200** was processed without double-counting (still 1 order, 1 payment, 3 history rows).
+
+**Still to do:** Gmail settings in Vercel (then a test order should send both emails), optionally the Utah registration in Stripe Tax, the Stripe test key in `web\.env.local` for a local automated checkout test, then the phase wrap-up and merge.
 
 ## Next: Phase 5 — Checkout + email
 Stripe Checkout (test mode) with Stripe Tax, webhook → payment + order status (`transition_order`), terms acceptance (stored with version and time), email capture with a magic link to the order, confirmation emails via Gmail SMTP. **Needs the owner:** a Stripe account in test mode (with Stripe Tax and the Utah registration in test mode), a Gmail app password, and the shop pickup address for tax. Deploying to Vercel (Hobby) can happen here or later, with the owner's OK.
