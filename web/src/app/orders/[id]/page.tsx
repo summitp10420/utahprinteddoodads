@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { emailConfigured, markPaid, orderDetails, STATUS_TEXT, stripe, verifyOrderToken } from "@/lib/orders";
 import { formatCents, formatDuration } from "@/lib/pricing";
@@ -12,6 +13,7 @@ export default function OrderPage({ params, searchParams }: PageProps<"/orders/[
 }
 
 async function OrderView({ params, searchParams }: Pick<PageProps<"/orders/[id]">, "params" | "searchParams">) {
+  await connection(); // per-request page: payment status, Stripe lookups and dates must never be prerendered
   const { id } = await params;
   const sp = await searchParams;
   const token = typeof sp.t === "string" ? sp.t : undefined;
