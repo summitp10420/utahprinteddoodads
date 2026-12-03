@@ -54,6 +54,11 @@ export const TAX_CODE = "txcd_99999999";
 
 // ------------------------------------------------------------------ email
 
+export function emailConfigured(): boolean {
+  const { SMTP_HOST, SMTP_USER, SMTP_PASSWORD } = process.env;
+  return !!(SMTP_HOST && SMTP_USER && SMTP_PASSWORD && SMTP_USER !== "replace-me" && SMTP_PASSWORD !== "replace-me");
+}
+
 function mailer() {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD } = process.env;
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASSWORD || SMTP_PASSWORD === "replace-me") return null;

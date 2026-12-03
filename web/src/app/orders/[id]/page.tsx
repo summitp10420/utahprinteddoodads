@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { markPaid, orderDetails, STATUS_TEXT, stripe, verifyOrderToken } from "@/lib/orders";
+import { emailConfigured, markPaid, orderDetails, STATUS_TEXT, stripe, verifyOrderToken } from "@/lib/orders";
 import { formatCents, formatDuration } from "@/lib/pricing";
 
 export default function OrderPage({ params, searchParams }: PageProps<"/orders/[id]">) {
@@ -40,7 +40,12 @@ async function OrderView({ params, searchParams }: Pick<PageProps<"/orders/[id]"
       <div>
         <p className="text-sm text-slate-500">Order {d.order.order_number}</p>
         <h1 className="text-2xl font-semibold" data-testid="order-status">{STATUS_TEXT[d.order.status] ?? d.order.status}</h1>
-        {pay && sp.session_id && <p className="mt-1 text-green-700">Payment received. Thank you! A confirmation email is on its way.</p>}
+        {pay && sp.session_id && (
+          <p className="mt-1 text-green-700">
+            Payment received. Thank you!{" "}
+            {emailConfigured() ? "A confirmation email is on its way." : "Bookmark this page: it's your link to check on your order."}
+          </p>
+        )}
         {d.order.status === "awaiting_payment" && (
           <p className="mt-1 text-slate-600">We haven&apos;t received payment yet. <Link className="text-blue-600 underline" href={`/upload/${d.quote.upload_id}`}>Back to your quote</Link></p>
         )}
