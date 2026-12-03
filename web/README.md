@@ -18,6 +18,7 @@ npm run dev            # http://localhost:3000
 | `npm test` | unit tests (pricing, spec hash parity with the worker, spec validation) |
 | `npm run lint` / `npx tsc --noEmit` | lint / type check |
 | `npm run build` | production build (also catches cache-components problems) |
+| `npm run e2e:orders` | checkout + Stripe webhook + every admin action + real test refund, against the local dev server (37 checks). Needs Stripe test keys in `.env.local`. |
 | `npm run e2e` | end-to-end API test against the dev server + live Supabase + background worker (dev server must be running). Uses throwaway password users and deletes everything it creates. |
 
 ## How it works
@@ -39,3 +40,9 @@ npm run dev            # http://localhost:3000
 
 ## Dev helpers
 - `scripts/demo-session.mjs create <model> <out.json>` / `delete <out.json>`: a throwaway password user with a sliced upload, for viewing the quote page before anonymous sign-ins are on. Always run `delete` afterwards.
+
+## Admin (`/admin`, Phase 6)
+- **Sign-in:** `POST /api/admin/login` emails a one-time link (Supabase `generateLink` → hashed token, sent through Gmail; same reply for any address). `/admin/auth?th=…` redeems it with `verifyOtp`. Only users with `app_metadata.role = "admin"` get a link. The owner's account was created with that role.
+- **Pages:** `/admin` (order queue), `/admin/orders/[id]` (details + actions), `/admin/settings` (versioned config with price preview, materials, pickup address), `/admin/worker` (heartbeat, failed tasks + retry, stuck uploads). `instant = false` in the admin layout (private pages behind a client-side gate).
+- **Routes** (all check `requireAdmin`; database calls run **as the admin**, so RLS admin policies apply and history/audit record the admin): `orders/:id/action` (state machine via `transition_order`, print attempts, Stripe refunds with an idempotency key, customer emails for ready/refused), `orders/:id/file` (signed download URLs), `orders/:id/note`, `config` (ranges in `lib/settings.ts`), `materials/:id`, `location`, `tasks/:id/retry` (service role).
+- Emails are never sent to reserved test domains (`example.com`, `.test`, …), and test orders don't trigger the admin alert.

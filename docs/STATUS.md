@@ -11,7 +11,7 @@ _Update this file at the end of every phase (and whenever a session stops mid-ph
 | 3. Desktop worker | ✅ Done 2026-12-02: live on the desktop as a scheduled task; end-to-end tested against the real project |
 | 4. Web UI | ✅ Done 2026-12-02 (local), merged to `main`; real anonymous visitor flow verified |
 | 5. Stripe checkout + Stripe Tax + email | ✅ Done 2026-12-03, live on Vercel, merged to `main` |
-| 6. Admin queue | ⬜ |
+| 6. Admin queue | ✅ Done 2026-12-03, live, merged to `main` |
 | 7. Deferred items | ⬜ not scheduled |
 
 Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
@@ -92,11 +92,23 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 
 **Open:** KB-23 (no automated checkout test), KB-24 (no Utah tax registration), KB-16 (pricing still mostly handling fee), KB-17/18, plus the earlier slicer items (KB-1 second filament, KB-2 per-plate start-up time, KB-13 3MF settings).
 
-## Next: Phase 6 — Admin queue
-Owner-only admin pages on the same site (Supabase login with `app_metadata.role = admin`):
-- **Order queue:** paid / in review / on hold, with file, settings, accepted warnings, customer, and a download of the sliced 3MF.
-- **Actions** through `transition_order`: approve, refuse (with reason and a **Stripe refund**), on hold, printing, printed / failed print (reprint = new attempt), ready for pickup (emails the customer the pickup details), completed. Admin notes, and print attempts / failures (`print_jobs`).
-- **Rates/config editor** (versioned, with a quote preview), **material stock toggles**, the pickup address, and a failed worker tasks list with retry (KB-15).
-- An automated checkout test (KB-23).
+## Last completed: Phase 6 — Admin queue ✅ (live)
 
-**Needs from the owner:** the email you want to log in to the admin pages with. Claude creates the login and sets your admin role.
+**Built:** `/admin` on the live site.
+- Sign-in by emailed one-time link (admin role only; the owner's account was created).
+- Order queue with tabs, and an order page showing part, settings, downloads (sliced 3MF / original), accepted warnings, customer, payment (link to Stripe), print attempts, history and notes.
+- Actions through the state machine: approve, hold / release, refuse + full Stripe refund + email, start print, printed (actual grams), failed (cause + reason), reprint, ready for pickup + email, completed, retry refund.
+- Settings: versioned price/limit editor with ranges and a live price preview, materials stock and cost, pickup address.
+- Worker page: heartbeat, failed tasks with retry, stuck uploads.
+- Emails never go to reserved test domains.
+
+**Tested:**
+- `npm run e2e:orders`: **37/37**. Checkout validation; real test-mode Stripe session; webhook signature rejection, signed payment and duplicate ignored; customers and anonymous refused by admin routes; the full admin flow with a failed print and reprint (2 attempts, 8 admin history entries with the admin's id); sliced 3MF download; refuse + **real Stripe test refund**; settings range check, versioned save and restore.
+- Sign-in link redeemed once and rejected on reuse; the login reply is the same for admins and others.
+- Admin pages checked in the browser against the owner's 4 test orders.
+- Regressions: web 16 unit, database 24, Python 97, live web e2e 24/24.
+
+**Open:** KB-25 (sign-in depends on Gmail), KB-26 (pickup address only in the email), KB-24 (Utah tax registration), KB-16 (pricing), and the slicer items KB-1/2/13.
+
+## Next
+The POC build plan (PLAN.md phases 0–6) is complete. Phase 7 items are deferred: shipping, a second printer, multi-color, live payments, paid tiers, instant estimates, printer control. Before any real sales: real pickup address, Utah sales tax license + Stripe Tax registration, terms reviewed, real prices (KB-16), Vercel Pro and Supabase Pro (DECISIONS #1), live Stripe keys (code change: lift the test-key guard).

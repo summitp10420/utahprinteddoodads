@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { orderToken, orderUrl, sendEmail, stripe, verifyOrderToken } from "../orders";
+import { isTestAddress, orderToken, orderUrl, sendEmail, stripe, verifyOrderToken } from "../orders";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -51,7 +51,21 @@ describe("email", () => {
     vi.stubEnv("SMTP_USER", "replace-me");
     vi.stubEnv("SMTP_PASSWORD", "replace-me");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(await sendEmail("a@example.com", "hi", "body")).toBe(false);
+    expect(await sendEmail("someone@customer-domain.co", "hi", "body")).toBe(false);
     expect(warn).toHaveBeenCalled();
+  });
+});
+
+describe("test-address guard", () => {
+  test("reserved test domains are never emailed", async () => {
+    for (const e of ["a@example.com", "b@sub.example.org", "c@shop.test", "d@x.invalid", "e@example.net"]) {
+      expect(isTestAddress(e)).toBe(true);
+    }
+    for (const e of ["a@gmail.com", "b@example-shop.com", "c@notexample.com", "d@yahoo.com", null]) {
+      expect(isTestAddress(e)).toBe(false);
+    }
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    expect(await sendEmail("e2e@example.com", "x", "y")).toBe(false);
+    expect(info).toHaveBeenCalled();
   });
 });

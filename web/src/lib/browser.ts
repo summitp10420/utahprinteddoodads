@@ -62,3 +62,17 @@ export async function publicConfig(): Promise<Record<string, unknown>> {
 }
 
 export const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+/** API call as the signed-in admin (never signs in anonymously). */
+export async function adminApi<T = Record<string, unknown>>(path: string, body: unknown = {}): Promise<T> {
+  const { data } = await supabase().auth.getSession();
+  if (!data.session) throw new ApiError(401, "Not signed in.");
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` },
+    body: JSON.stringify(body),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, out.error ?? `Request failed (${res.status})`);
+  return out as T;
+}

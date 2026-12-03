@@ -68,7 +68,17 @@ function mailer() {
   });
 }
 
+/** Reserved test domains (RFC 2606/6761): automated tests use them; never send real mail there. */
+export function isTestAddress(email: string | null | undefined): boolean {
+  const domain = (email ?? "").toLowerCase().split("@")[1] ?? "";
+  return /(^|\.)example\.(com|net|org)$/.test(domain) || /\.(test|invalid|example|localhost)$/.test(domain);
+}
+
 export async function sendEmail(to: string, subject: string, text: string): Promise<boolean> {
+  if (isTestAddress(to)) {
+    console.info(`test address; skipped "${subject}"`);
+    return false;
+  }
   const t = mailer();
   if (!t) {
     console.warn(`email not configured; skipped "${subject}"`);
@@ -197,7 +207,7 @@ async function sendOrderEmails(orderId: string) {
     ].join("\n"));
   }
   const admin = process.env.ADMIN_EMAIL;
-  if (admin && admin !== "replace-me") {
+  if (admin && admin !== "replace-me" && !isTestAddress(d.customer?.email)) {
     await sendEmail(admin, `New paid order ${d.order.order_number} (${formatCents(pay?.amount_cents ?? 0)})`, [
       "A new order is waiting for review.", "", ...lines, "",
       `Customer: ${d.customer?.email ?? "unknown"}`,
@@ -205,4 +215,58 @@ async function sendOrderEmails(orderId: string) {
       `Order page: ${orderUrl(orderId)}`,
     ].join("\n"));
   }
+}
+
+// ------------------------------------------------------------------ refunds and status emails (admin)
+
+export async function pickupAddressText(): Promise<string> {
+  const { data: loc } = await adminClient().from("locations").select("name, address").eq("is_pickup_point", true)
+    .order("name").limit(1).maybeSingle();
+  const a = (loc?.address ?? {}) as Record<string, string>;
+  return [a.line1, a.line2, [a.city, a.state, a.postal_code].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+}
+
+export type RefundResult = { ok: true; refundId: string; amountCents: number } | { ok: false; error: string };
+
+/** Refund the order's successful payment in full (idempotent per payment). */
+export async function refundOrder(orderId: string): Promise<RefundResult> {
+  const db = adminClient();
+  const { data: pay } = await db.from("payments").select("*").eq("order_id", orderId)
+    .in("status", ["succeeded", "partially_refunded"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!pay) return { ok: false, error: "no successful payment to refund" };
+  if (!pay.stripe_payment_intent_id) return { ok: false, error: "payment has no Stripe payment intent" };
+  try {
+    const refund = await stripe().refunds.create(
+      { payment_intent: pay.stripe_payment_intent_id, metadata: { order_id: orderId } },
+      { idempotencyKey: `refund-${pay.id}` },
+    );
+    await db.from("payments").update({ status: "refunded", refunded_cents: refund.amount }).eq("id", pay.id);
+    return { ok: true, refundId: refund.id, amountCents: refund.amount };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Customer emails for admin status changes. Returns whether an email was sent. */
+export async function sendStatusEmail(orderId: string, kind: "ready" | "refused", note: string | null,
+                                      refundedCents = 0): Promise<boolean> {
+  const d = await orderDetails(orderId);
+  if (!d?.customer?.email) return false;
+  const n = d.order.order_number;
+  const footer = ["", `Your order: ${orderUrl(orderId)}`, "", "Utah Printed Doodads · McBrier Tools LLC", "(Test mode: this is not a real order.)"];
+  if (kind === "ready") {
+    const addr = await pickupAddressText();
+    return sendEmail(d.customer.email, `Order ${n} is ready for pickup`, [
+      `Good news: your order ${n} (${d.upload?.original_filename} × ${d.quantity}) is printed and ready for pickup.`, "",
+      `Pickup address: ${addr || "Salt Lake City, UT (we'll send the address separately)"}`,
+      ...(note ? ["", note] : []), ...footer,
+    ].join("\n"));
+  }
+  return sendEmail(d.customer.email, `Order ${n}: we can't print this one`, [
+    `Sorry, we're not able to print order ${n} (${d.upload?.original_filename}).`, "",
+    `Reason: ${note ?? "see your order page"}`, "",
+    refundedCents > 0 ? `We've refunded ${formatCents(refundedCents)} to your card. It can take 5–10 days to appear.`
+                      : "We'll refund your payment and email you when it's done.",
+    ...footer,
+  ].join("\n"));
 }

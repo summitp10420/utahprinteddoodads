@@ -24,7 +24,7 @@ Things we know are wrong or unverified and have chosen to work around for now so
 | KB-12 | 🟡 | database | RLS tests run on PGlite with a Supabase stand-in | Fixed 2026-12-02: key checks re-run on the real project | No |
 | KB-13 | 🟠 | worker | Uploaded 3MF print settings are not honored yet (mesh only, sliced with the chosen specs) | Open: post-MVP | No |
 | KB-14 | 🟡 | worker | Copies per plate are conservative for parts that need supports | Accepted | No |
-| KB-15 | 🟡 | worker | A filter task that fails all retries leaves the upload in `filtering` | Open: Phase 6 admin queue | No |
+| KB-15 | 🟡 | worker | A filter task that fails all retries leaves the upload in `filtering` | Mitigated 2026-12-03: admin Worker page lists it with Retry | No |
 | KB-16 | 🟠 | pricing | Most small parts price at exactly the $10 order minimum, so different settings show the same total | Open: owner decision | No |
 | KB-17 | 🟡 | web | A quote only opens in the browser that created it (anonymous session) | Open: Phase 5 email link | No |
 | KB-18 | 🟡 | web | Quote page polls every 3 s while open; no live push | Accepted for POC | No |
@@ -32,8 +32,10 @@ Things we know are wrong or unverified and have chosen to work around for now so
 | KB-20 | 🟠 | ops | `Stop-ScheduledTask` left the worker running old code | Fixed 2026-12-02 | No |
 | KB-21 | 🟡 | web | `/terms` broke the production build (date read during prerender) | Fixed 2026-12-02 | No |
 | KB-22 | 🟠 | web | Live order emails failed (placeholder SMTP_USER on Vercel; mailer tried to log in with it); order page prerender error | Fixed 2026-12-03 | No |
-| KB-23 | 🟡 | web | No automated checkout test; checkout verified by hand (4 live test orders) | Open: Phase 6 | No |
+| KB-23 | 🟡 | web | No automated checkout test; checkout verified by hand (4 live test orders) | Fixed 2026-12-03: `npm run e2e:orders` | No |
 | KB-24 | 🟡 | tax | Stripe Tax shows $0: Utah not registered in Stripe (test mode) | Open: owner, optional | No |
+| KB-25 | 🟡 | admin | Admin sign-in depends on Gmail sending the link | Accepted | No |
+| KB-26 | 🟡 | web | Customer order page doesn't show the pickup address (it's in the "ready" email) | Open: polish | No |
 
 ---
 
@@ -164,4 +166,11 @@ Things we know are wrong or unverified and have chosen to work around for now so
 
 ### KB-24 · Sales tax shows $0
 - **Detail:** Stripe Tax is on and runs at the pickup address, but collects nothing until a Utah registration is added (Stripe → Tax → Registrations, test mode). A Utah sales tax license is needed before live sales (PLAN.md §6).
+
+### KB-25 · Admin sign-in depends on Gmail
+- **Detail:** admin sign-in links go out through the site's Gmail (Supabase's own email is rate-limited). If the Gmail settings break, the owner can't sign in to `/admin`.
+- **Workaround:** Claude can generate a one-time link directly (Supabase admin API) or fix the SMTP settings (OPERATIONS.md §4.8). Long term: a second admin sign-in method (passkey or password).
+
+### KB-26 · Pickup address only in the email
+- **Detail:** when an order is ready, the customer gets the address by email; the order page only says "Ready for pickup". Small polish item.
 

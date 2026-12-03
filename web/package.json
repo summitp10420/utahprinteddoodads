@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "e2e": "node --env-file=.env.local scripts/e2e.mjs"
+    "e2e": "node --env-file=.env.local scripts/e2e.mjs",
+    "e2e:orders": "node --env-file=.env.local scripts/e2e-orders.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

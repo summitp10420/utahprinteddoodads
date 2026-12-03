@@ -32,4 +32,5 @@ Decisions the owner has made. Newest at the bottom. Don't re-ask these; propose 
 | 26 | 2026-12-02 | **Deploy the website to Vercel (Hobby)** for the POC. | Owner OK. Hobby is non-commercial: move to Pro before real sales (DECISIONS #1). |
 | 27 | 2026-12-03 | **Order emails use a signed private link** to the order page (no login) instead of a Supabase magic link (changes #15). | Supabase's built-in email is limited to ~2 messages/hour; Gmail SMTP + signed links work the same for the customer. Owner tested it (UPD-1004). |
 | 28 | 2026-12-03 | **Order emails go to the customer and to `ADMIN_EMAIL`** (owner's Gmail, set in env vars only). | Owner: "For ADMIN_EMAIL use …" (kept out of the repo per CLAUDE.md). |
+| 29 | 2026-12-03 | **Admin sign-in by emailed one-time link** (no password), only for accounts with the admin role. Owner's admin account created for the address they gave (stored in Supabase only). | Owner: "admin email is …, build it." Links go through Gmail (KB-25). |
 
