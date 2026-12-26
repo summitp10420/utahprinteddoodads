@@ -204,7 +204,7 @@ Needs **anonymous sign-ins enabled** in Supabase (on since 2026-12-02). If it's 
 Every step is recorded in the order's history with your name, and notes are kept with the order. The order page also links the payment in Stripe.
 
 **Materials** (admin → Materials):
-- The list customers choose from. Each row shows status (**In stock**, **Out of stock**, **Verifying…**, **Failed test slice** with Bambu's reason) and cost per gram. The **Economy** badge marks the cheapest offered material, which is what quotes start with.
+- The list customers choose from. Each row shows status (**In stock**, **Out of stock**, **Verifying…**, **Failed test slice** with Bambu's reason) and cost per gram. The **Economy** badge marks the material new quotes start with: the one you chose in Prices & settings, or the cheapest offered if you haven't chosen (or yours is out of stock).
 - **Add a material or color:** pick the Bambu filament profile (the dropdown lists the ones your X2D supports, as reported by the desktop worker), name the color, pick a swatch, and enter your cost per gram ($ per kg ÷ 10; Bambu's list price is suggested). Flags (abrasive, needs drying, works in AMS) are pre-filled from the type. The worker then **test-slices a 20 mm cube** with that profile on your build plate. The material appears to customers only if that works (usually under a minute).
 - **Out of stock** hides it temporarily. **Retire** hides it for good but keeps it for past orders (materials are never deleted). Restore from "Show retired materials".
 - **Failed test slice** usually means the filament isn't allowed on the build plate set in Prices & settings (e.g. PETG/ABS on the Cool Plate). Change the plate or don't offer that filament, then **Retry test**.
@@ -212,6 +212,7 @@ Every step is recorded in the order's history with your name, and notes are kept
 
 **Prices & settings** (admin → Prices & settings):
 - Edit markup, handling fee, order minimum, machine-rate inputs, quote validity, upload limits and file-check thresholds. Each save is a **new version**: existing quotes keep their prices. Values have sanity ranges (e.g. markup 1–5) to catch typos. The **price preview** shows sample parts with the values in the boxes *before* you save.
+- **Economy material:** the material every new upload is first quoted in (customers can switch). **Automatic** = the cheapest offered material. If the material you pick goes out of stock or is retired, quotes fall back to the cheapest until it's back; the page says so. Takes effect for new uploads only after the desktop worker is updated (§4.1).
 - **Build plate:** the plate quotes are sliced for (default Textured PEI). Set it to the plate you actually print on: Bambu refuses some filaments on some plates.
 - **Pickup address:** used for sales tax and the pickup email. It's still the **test address**: put the real one in before live sales.
 

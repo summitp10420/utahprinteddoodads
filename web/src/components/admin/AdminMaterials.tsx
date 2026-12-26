@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminApi, supabase } from "@/lib/browser";
+import { ECONOMY_MATERIAL_KEY, economyMaterial } from "@/lib/settings";
 
 type Material = {
   id: string; type: string; brand_line: string; color_name: string; color_hex: string; cost_per_g_cents: number;
@@ -31,15 +32,18 @@ export default function AdminMaterials() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [showRetired, setShowRetired] = useState(false);
+  const [chosenEconomy, setChosenEconomy] = useState<unknown>(null);
   const [form, setForm] = useState({ profile_name: "", color_name: "", color_hex: "#3B82F6", cost_per_g_cents: "",
                                      abrasive: false, needs_drying: false, ams_compatible: true });
 
   const load = useCallback(async () => {
     const sb = supabase();
-    const [{ data: m }, { data: p }] = await Promise.all([
+    const [{ data: m }, { data: p }, { data: eco }] = await Promise.all([
       sb.from("materials").select("*").order("display_order").order("brand_line").order("color_name"),
       sb.from("filament_profiles_available").select("name, filament_type, vendor, cost_per_kg, is_support").order("filament_type").order("name"),
+      sb.from("config").select("value").eq("key", ECONOMY_MATERIAL_KEY).eq("is_current", true).maybeSingle(),
     ]);
+    setChosenEconomy(eco?.value ?? null);
     setMaterials((m as Material[]) ?? []);
     setProfiles(((p as Profile[]) ?? []).filter((x) => !x.is_support));
   }, []);
@@ -53,7 +57,8 @@ export default function AdminMaterials() {
   const active = materials.filter((m) => !m.retired);
   const retired = materials.filter((m) => m.retired);
   const offered = active.filter((m) => m.in_stock && m.verified_at && !m.verify_error);
-  const economy = [...offered].sort((a, b) => Number(a.cost_per_g_cents) - Number(b.cost_per_g_cents) || a.display_order - b.display_order)[0];
+  const economy = economyMaterial(offered, chosenEconomy);
+  const economyAuto = !chosenEconomy || economy?.id !== chosenEconomy;
   const byType = useMemo(() => {
     const g: Record<string, Profile[]> = {};
     for (const p of profiles) (g[p.filament_type ?? "Other"] ??= []).push(p);
@@ -96,8 +101,9 @@ export default function AdminMaterials() {
       <section className="space-y-2">
         <h2 className="font-semibold">Materials we offer</h2>
         <p className="text-xs text-slate-500">
-          Customers see materials that are <strong>in stock</strong> and passed their test slice. Economy quotes use the cheapest one
-          {economy ? <> (now: <strong>{economy.brand_line} · {economy.color_name}</strong>)</> : null}. Price = grams × cost per gram × waste × markup, so pricier filament costs more to print.
+          Customers see materials that are <strong>in stock</strong> and passed their test slice. Economy quotes start in
+          {economy ? <> <strong>{economy.brand_line} · {economy.color_name}</strong></> : " the cheapest one"}
+          {economyAuto ? " (automatic: the cheapest offered)" : " (your choice)"}; change it in <a className="text-blue-700 underline" href="/admin/settings">Prices &amp; settings</a>. Price = grams × cost per gram × waste × markup, so pricier filament costs more to print.
         </p>
         <table className="w-full">
           <thead className="text-left text-xs text-slate-500"><tr><th className="py-1">Material</th><th>Status</th><th>Cost (¢/g)</th><th>Flags</th><th></th></tr></thead>

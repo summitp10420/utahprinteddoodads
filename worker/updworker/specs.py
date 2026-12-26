@@ -25,6 +25,24 @@ def spec_hash(spec: dict) -> str:
     return hashlib.sha256(_canon({k: spec.get(k) for k in SPEC_FIELDS}).encode()).hexdigest()[:32]
 
 
+ECONOMY_MATERIAL_KEY = "economy_material_id"  # config key; same name in web/src/lib/settings.ts
+
+
+def economy_material(offered: list[dict], cfg: dict) -> dict | None:
+    """The material Economy quotes use.
+
+    `offered` is materials_in_stock() (cheapest first). The owner's choice in Prices & settings wins
+    while that material is offered; otherwise (unset, out of stock, retired) the cheapest is used.
+    Mirrors economyMaterial() in web/src/lib/settings.ts.
+    """
+    chosen = cfg.get(ECONOMY_MATERIAL_KEY)
+    if chosen:
+        for m in offered:
+            if str(m["id"]) == str(chosen):
+                return m
+    return offered[0] if offered else None
+
+
 def economy_spec(material_id: str, needs_rotation: bool = False) -> dict:
     spec = dict(ECONOMY, material_id=material_id, is_economy_default=True)
     if needs_rotation:  # filter says it only fits rotated (metrics.fit == "rotated")

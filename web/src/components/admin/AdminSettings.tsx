@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminApi, dollars, supabase } from "@/lib/browser";
 import { formatDuration, machineRateCentsPerHour, priceQuote, pricingConfigFrom, type PricingConfig } from "@/lib/pricing";
-import { CHOICES, EDITABLE } from "@/lib/settings";
+import { CHOICES, ECONOMY_MATERIAL_KEY, EDITABLE, economyMaterial } from "@/lib/settings";
 
-type Material = { id: string; brand_line: string; color_name: string; color_hex: string; in_stock: boolean; cost_per_g_cents: number };
+type Material = { id: string; brand_line: string; color_name: string; color_hex: string; in_stock: boolean; cost_per_g_cents: number; display_order: number };
 
 // Sample parts for the live price preview.
 const SAMPLES = [
@@ -24,8 +24,8 @@ export default function AdminSettings() {
     const sb = supabase();
     const [{ data: cfg }, { data: mats }, { data: loc }] = await Promise.all([
       sb.from("config").select("key, value, version").eq("is_current", true),
-      sb.from("materials").select("id, brand_line, color_name, color_hex, in_stock, cost_per_g_cents").eq("in_stock", true)
-        .eq("retired", false).not("verified_at", "is", null).order("cost_per_g_cents"),
+      sb.from("materials").select("id, brand_line, color_name, color_hex, in_stock, cost_per_g_cents, display_order").eq("in_stock", true)
+        .eq("retired", false).not("verified_at", "is", null).order("display_order").order("brand_line").order("color_name"),
       sb.from("locations").select("address").eq("is_pickup_point", true).limit(1).maybeSingle(),
     ]);
     setCurrent(Object.fromEntries((cfg ?? []).map((r) => [r.key, { value: r.value, version: r.version }])));
@@ -39,6 +39,9 @@ export default function AdminSettings() {
   }, [load]);
 
   const value = (k: string) => edits[k] ?? String(current[k]?.value ?? "");
+  const chosenEconomy = String(current[ECONOMY_MATERIAL_KEY]?.value ?? "");
+  const economy = economyMaterial(materials, chosenEconomy);
+  const chosenUnavailable = !!chosenEconomy && economy?.id !== chosenEconomy;
 
   // Preview uses the values in the boxes (saved or not).
   const preview = useMemo(() => {
@@ -46,7 +49,7 @@ export default function AdminSettings() {
       const rows: Record<string, unknown> = Object.fromEntries(Object.entries(current).map(([k, v]) => [k, v.value]));
       for (const [k, v] of Object.entries(edits)) rows[k] = Number(v);
       const cfg: PricingConfig = pricingConfigFrom(rows);
-      const cost = Number(materials[0]?.cost_per_g_cents ?? 2); // cheapest offered = the Economy material
+      const cost = Number(economy?.cost_per_g_cents ?? 2); // priced with the Economy material
       return {
         rate: machineRateCentsPerHour(cfg),
         rows: SAMPLES.map((s) => ({ ...s, price: priceQuote({ gramsTotal: s.grams, printTimeS: s.seconds, quantity: s.qty,
@@ -55,7 +58,7 @@ export default function AdminSettings() {
     } catch (e) {
       return { error: e instanceof Error ? e.message : "invalid" };
     }
-  }, [current, edits, materials]);
+  }, [current, edits, economy]);
 
   async function save(key: string) {
     try {
@@ -119,6 +122,22 @@ export default function AdminSettings() {
             {CHOICES["printer.bed_type"].options.map((o) => <option key={o}>{o}</option>)}
           </select>
           <p className="text-xs text-slate-500">Quotes are sliced for this plate. Bambu checks every filament against it: PETG and ABS can&apos;t be sliced for the Cool Plate, so they&apos;d fail their test slice. After changing it, re-test materials on the Materials page if any fail.</p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-semibold">Economy material</h2>
+          <select className="input max-w-md" value={chosenUnavailable ? "" : chosenEconomy} data-testid="economy-material"
+                  onChange={(e) => saveChoice(ECONOMY_MATERIAL_KEY, e.target.value)}>
+            <option value="">Automatic: cheapest in stock</option>
+            {materials.map((m) => (
+              <option key={m.id} value={m.id}>{m.brand_line} · {m.color_name} ({Number(m.cost_per_g_cents).toFixed(2)}¢/g)</option>
+            ))}
+          </select>
+          <p className="text-xs text-slate-500">
+            New uploads are first quoted with Economy settings in this material; customers can switch to any other.
+            {economy && <> Now: <strong>{economy.brand_line} · {economy.color_name}</strong>.</>}
+            {chosenUnavailable && <strong className="text-amber-700"> The material you chose is out of stock or retired, so the cheapest is used until it&apos;s back.</strong>}
+          </p>
         </section>
 
         <p className="text-sm"><a className="text-blue-700 underline" href="/admin/materials">Materials, colors and stock →</a></p>

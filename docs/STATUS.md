@@ -118,6 +118,16 @@ Known bugs and deferred fixes: `docs/KNOWN_BUGS.md`.
 
 **Owner to-do:** set **Prices & settings → Build plate** to the plate you actually print on.
 
+## Added 2026-12-26 — Stocked catalog + Economy material setting
+
+**Catalog (database only):** the X2D has arrived. The Dec 22 Bambu order was added from the owner's email: 13 new materials (PLA Basic Yellow/Mistletoe Green/Red/Pumpkin Orange, PLA Translucent Cherry Pink, PLA Silk+ Blue/Silver/Candy Red, PLA Silk Multi-Color Mystic Magenta, PLA Glow Glow Yellow, PETG Basic Reflex Blue/Black, PETG Matte White), 15 offered in all. Costs from regular store prices; no test slices, by the owner's choice (DECISIONS #36). Black/White PLA Basic corrected from the 2.0¢/g placeholder to 1.799¢/g.
+
+**Economy material setting (branch `phase-6c-economy-material`):** Prices & settings → **Economy material** (`economy_material_id`, DECISIONS #35). Worker (`specs.economy_material()`), Settings price preview and the Materials badge all use the same rule: the chosen material while offered, else the cheapest. The API accepts only offered materials or "" (automatic).
+
+**Tested:** worker 80 pass (3 new: choice, fallback, pure helper); `test_publish_filament_profiles` and Bambu slicing tests need Bambu Studio and were not run in the cloud session. Web unit 20 pass (4 new), lint, typecheck and production build clean. Not yet run: live e2e, and the setting in the browser.
+
+**To go live:** merge to `main` (Vercel deploys the website), then on the desktop pull and restart the worker (OPERATIONS.md §4.1), then pick the material in Prices & settings.
+
 ## Next (parked until the printer arrives, DECISIONS #34)
 **When the X2D arrives:** print the worker's sliced 3MF for an order (KB-3); compare real grams and time with the slice and measure power draw (plug meter) to calibrate the price inputs; run real orders through the admin flow; then revisit pricing (KB-16 labor/setup, KB-2 per-plate start-up) and Phase 7 (shipping, second printer, multi-color, instant estimates, printer control).
 

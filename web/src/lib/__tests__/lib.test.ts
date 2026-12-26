@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { formatDuration, machineRateCentsPerHour, priceQuote, pricingConfigFrom, type PricingConfig } from "../pricing";
 import { canonicalJson, parseSpec, specHash, type Spec } from "../specs";
+import { economyMaterial } from "../settings";
 
 // PLAN.md §4 starting values (as seeded in supabase/seed.sql).
 const CFG: PricingConfig = {
@@ -80,5 +81,27 @@ describe("spec hash parity with the worker", () => {
     expect(parseSpec({ ...spec, layer_preset: "0.28" })[1]).toMatch(/preset/);
     expect(parseSpec({ ...spec, material_id: "x" })[1]).toMatch(/material/);
     expect(parseSpec({ ...spec, infill_pct: "15" })[1]).toMatch(/infill/);
+  });
+});
+
+describe("economy material", () => {
+  const offered = [
+    { id: "black", cost_per_g_cents: "1.799", display_order: 1 },
+    { id: "yellow", cost_per_g_cents: "1.499", display_order: 3 },
+    { id: "petg", cost_per_g_cents: "1.699", display_order: 13 },
+  ];
+  test("automatic (unset or empty) picks the cheapest offered material", () => {
+    expect(economyMaterial(offered, undefined)?.id).toBe("yellow");
+    expect(economyMaterial(offered, "")?.id).toBe("yellow");
+  });
+  test("the owner's choice wins while it is offered", () => {
+    expect(economyMaterial(offered, "black")?.id).toBe("black");
+  });
+  test("falls back to the cheapest when the chosen material is no longer offered", () => {
+    expect(economyMaterial(offered, "retired-id")?.id).toBe("yellow");
+    expect(economyMaterial([], "black")).toBeUndefined();
+  });
+  test("ties on cost go to the lower display order (same as the worker)", () => {
+    expect(economyMaterial([{ id: "b", cost_per_g_cents: 2, display_order: 5 }, { id: "a", cost_per_g_cents: 2, display_order: 2 }], null)?.id).toBe("a");
   });
 });

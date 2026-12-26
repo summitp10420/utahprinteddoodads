@@ -84,7 +84,8 @@ def handle_filter(ctx: Context, task: dict) -> None:
     upload = repo.get_upload(task["upload_id"])
     repo.update_upload(upload["id"], {"status": "filtering"})
     local = fetch_upload(ctx, upload)
-    cfg = FilterConfig.from_config(repo.config_rows())
+    cfg_rows = repo.config_rows()
+    cfg = FilterConfig.from_config(cfg_rows)
     materials = repo.materials_in_stock()
     scale = float(upload.get("scale_applied") or 1)
     result = analyze_file(local, cfg, materials=materials, scale=scale,
@@ -111,9 +112,10 @@ def handle_filter(ctx: Context, task: dict) -> None:
     log.info("filter %s: %s %s", upload["id"], result.outcome, ",".join(result.codes()) or "-")
 
     if status == "ready_to_slice":
-        if not materials:
+        economy = specs.economy_material(materials, cfg_rows)
+        if not economy:
             raise Permanent("no in-stock materials to quote with")
-        spec = specs.economy_spec(materials[0]["id"], needs_rotation=m.get("fit") == "rotated")
+        spec = specs.economy_spec(economy["id"], needs_rotation=m.get("fit") == "rotated")
         existing = repo.find_spec(upload["id"], spec["spec_hash"])
         row = existing or repo.insert_spec({"upload_id": upload["id"], **spec})
         repo.enqueue_task("slice", upload["id"], row["id"])

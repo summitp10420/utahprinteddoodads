@@ -28,3 +28,18 @@ export const CHOICES: Record<string, { label: string; options: string[] }> = {
     options: ["Textured PEI Plate", "High Temp Plate", "Engineering Plate", "Cool Plate", "Supertack Plate"],
   },
 };
+
+// The material Economy quotes use (DECISIONS #35). Stored as a material id in config; "" = automatic.
+// Same key and rule as the worker's updworker/specs.py economy_material().
+export const ECONOMY_MATERIAL_KEY = "economy_material_id";
+
+type EconomyCandidate = { id: string; cost_per_g_cents: number | string; display_order?: number | null };
+
+/** The owner's chosen material while it's offered (in stock, verified, not retired); otherwise the
+ *  cheapest offered one. `offered` must contain only offered materials. */
+export function economyMaterial<T extends EconomyCandidate>(offered: T[], chosenId: unknown): T | undefined {
+  const chosen = typeof chosenId === "string" && chosenId ? offered.find((m) => m.id === chosenId) : undefined;
+  if (chosen) return chosen;
+  return [...offered].sort((a, b) => Number(a.cost_per_g_cents) - Number(b.cost_per_g_cents)
+    || (a.display_order ?? 0) - (b.display_order ?? 0))[0];
+}

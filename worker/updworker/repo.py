@@ -121,7 +121,7 @@ class SupabaseRepo:
         return {r["key"]: r["value"] for r in self._select("config", {"is_current": "eq.true", "select": "key,value"})}
 
     def materials_in_stock(self) -> list[dict]:
-        """Offered materials, cheapest first (the Economy quote uses the first one)."""
+        """Offered materials, cheapest first (specs.economy_material() picks the Economy one)."""
         return self._select("materials", {"in_stock": "eq.true", "retired": "eq.false", "verified_at": "not.is.null",
                                           "order": "cost_per_g_cents.asc,display_order.asc"})
 

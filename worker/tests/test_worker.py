@@ -314,6 +314,42 @@ def test_economy_uses_cheapest_offered_material(env):
     assert spec["material_id"] == cheapest["id"]
 
 
+def test_economy_material_choice_and_fallback():
+    offered = [{"id": "cheap"}, {"id": "black"}, {"id": "blue"}]  # cheapest first, as materials_in_stock()
+    assert specs.economy_material(offered, {})["id"] == "cheap"
+    assert specs.economy_material(offered, {specs.ECONOMY_MATERIAL_KEY: ""})["id"] == "cheap"
+    assert specs.economy_material(offered, {specs.ECONOMY_MATERIAL_KEY: "black"})["id"] == "black"
+    # Chosen material out of stock / retired (not in the offered list) -> cheapest
+    assert specs.economy_material(offered, {specs.ECONOMY_MATERIAL_KEY: "gone"})["id"] == "cheap"
+    assert specs.economy_material([], {specs.ECONOMY_MATERIAL_KEY: "black"}) is None
+
+
+def test_economy_uses_owner_chosen_material(env):
+    repo, ctx, runner = env
+    repo.add_material("Bambu PLA Matte @BBL X2D 0.4 nozzle", "Budget Gray", 1.5, verified_at="2026-12-03T00:00:00Z")
+    chosen = repo.add_material("Bambu PLA Basic @BBL X2D 0.4 nozzle", "Black", 1.8, verified_at="2026-12-03T00:00:00Z")
+    repo.config[specs.ECONOMY_MATERIAL_KEY] = chosen["id"]
+    up = repo.add_upload(CORPUS / "good_cube_20mm.stl")
+    repo.enqueue_task("filter", up["id"])
+    run_queue(runner, limit=1)
+    spec = next(iter(repo.t["spec_selections"].values()))
+    assert spec["material_id"] == chosen["id"]
+
+
+def test_economy_falls_back_when_chosen_material_is_out_of_stock(env):
+    repo, ctx, runner = env
+    cheapest = repo.add_material("Bambu PLA Matte @BBL X2D 0.4 nozzle", "Budget Gray", 1.5,
+                                 verified_at="2026-12-03T00:00:00Z")
+    chosen = repo.add_material("Bambu PLA Basic @BBL X2D 0.4 nozzle", "Black", 1.8,
+                               verified_at="2026-12-03T00:00:00Z", in_stock=False)
+    repo.config[specs.ECONOMY_MATERIAL_KEY] = chosen["id"]
+    up = repo.add_upload(CORPUS / "good_cube_20mm.stl")
+    repo.enqueue_task("filter", up["id"])
+    run_queue(runner, limit=1)
+    spec = next(iter(repo.t["spec_selections"].values()))
+    assert spec["material_id"] == cheapest["id"]
+
+
 def test_publish_filament_profiles(env):
     from updworker.handlers import publish_filament_profiles
     repo, ctx, runner = env
